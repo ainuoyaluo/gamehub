@@ -33,4 +33,19 @@ return [
         'timeout' => 120,
         'retry_times' => 3,
     ],
+
+    // 部署轮询配置
+    'polling' => [
+        // 轮询间隔（秒）
+        'interval' => 2,
+
+        // 最大并发部署数（每个服务器）
+        'max_concurrent_per_server' => 3,
+    ],
+
+    // 后台进程配置
+    'process' => [
+        // 进程超时（秒，0 表示无限制）
+        'timeout' => 600,
+    ],
 ];

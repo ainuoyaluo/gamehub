@@ -5,7 +5,9 @@ namespace App\Livewire\Websites;
 use App\Models\Website;
 use App\Models\Server;
 use App\Models\Project;
+use App\Models\Deployment;
 use Livewire\Component;
+use Illuminate\Support\Facades\Process;
 
 class Create extends Component
 {
@@ -53,11 +55,24 @@ class Create extends Component
             'status' => 'stopped',
         ]);
 
-        // 分发部署任务
-        \App\Jobs\DeployWebsiteJob::dispatch($website, 'create');
+        // 创建部署记录
+        $deployment = Deployment::create([
+            'website_id' => $website->id,
+            'user_id' => auth()->id(),
+            'type' => 'create',
+            'status' => 'pending',
+            'branch' => $website->branch,
+        ]);
 
-        session()->flash('message', '网站创建成功，部署任务已加入队列');
-        return redirect()->route('websites.index');
+        // 在后台启动部署进程（不阻塞）
+        Process::start(sprintf(
+            'php "%s" deploy:execute %d create',
+            base_path('artisan'),
+            $deployment->id
+        ));
+
+        // 跳转到部署详情页
+        return redirect()->route('deployments.show', $deployment->id);
     }
 
     public function render()

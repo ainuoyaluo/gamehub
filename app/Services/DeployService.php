@@ -20,11 +20,20 @@ class DeployService
      */
     public function create(): Deployment
     {
-        $deployment = Deployment::create([
-            'website_id' => $this->website->id,
-            'type' => 'create',
+        // 获取或创建 deployment 记录
+        $deployment = Deployment::where('website_id', $this->website->id)
+            ->where('type', 'create')
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if (!$deployment) {
+            throw new \RuntimeException('部署记录不存在');
+        }
+
+        // 更新状态为运行中
+        $deployment->update([
             'status' => 'running',
-            'branch' => $this->website->branch,
             'started_at' => now(),
         ]);
 
@@ -84,11 +93,20 @@ class DeployService
      */
     public function update(): Deployment
     {
-        $deployment = Deployment::create([
-            'website_id' => $this->website->id,
-            'type' => 'update',
+        // 获取或创建 deployment 记录
+        $deployment = Deployment::where('website_id', $this->website->id)
+            ->where('type', 'update')
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if (!$deployment) {
+            throw new \RuntimeException('部署记录不存在');
+        }
+
+        // 更新状态为运行中
+        $deployment->update([
             'status' => 'running',
-            'branch' => $this->website->branch,
             'started_at' => now(),
         ]);
 
@@ -141,9 +159,19 @@ class DeployService
      */
     public function delete(): Deployment
     {
-        $deployment = Deployment::create([
-            'website_id' => $this->website->id,
-            'type' => 'delete',
+        // 获取或创建 deployment 记录
+        $deployment = Deployment::where('website_id', $this->website->id)
+            ->where('type', 'delete')
+            ->where('status', 'pending')
+            ->latest()
+            ->first();
+
+        if (!$deployment) {
+            throw new \RuntimeException('部署记录不存在');
+        }
+
+        // 更新状态为运行中
+        $deployment->update([
             'status' => 'running',
             'started_at' => now(),
         ]);

@@ -20,9 +20,25 @@ class Index extends Component
     {
         $website = Website::findOrFail($websiteId);
 
-        \App\Jobs\DeployWebsiteJob::dispatch($website, $action);
+        // 创建部署记录
+        $deployment = \App\Models\Deployment::create([
+            'website_id' => $website->id,
+            'user_id' => auth()->id(),
+            'type' => $action,
+            'status' => 'pending',
+            'branch' => $website->branch,
+        ]);
 
-        session()->flash('message', '部署任务已加入队列，请稍后查看部署日志');
+        // 在后台启动部署进程
+        \Illuminate\Support\Facades\Process::start(sprintf(
+            'php "%s" deploy:execute %d %s',
+            base_path('artisan'),
+            $deployment->id,
+            $action
+        ));
+
+        // 跳转到部署详情页
+        return redirect()->route('deployments.show', $deployment->id);
     }
 
     public function delete($websiteId)
