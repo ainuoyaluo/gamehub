@@ -14,6 +14,13 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/create', App\Livewire\Servers\Create::class)->name('create');
         Route::get('/{server}/edit', App\Livewire\Servers\Edit::class)->name('edit');
     });
+
+    // 项目管理路由
+    Route::prefix('projects')->name('projects.')->group(function () {
+        Route::get('/', App\Livewire\Projects\Index::class)->name('index');
+        Route::get('/create', App\Livewire\Projects\Create::class)->name('create');
+        Route::get('/{project}/edit', App\Livewire\Projects\Edit::class)->name('edit');
+    });
 });
 
 require __DIR__.'/auth.php';
