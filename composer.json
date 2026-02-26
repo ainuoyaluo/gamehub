@@ -10,7 +10,8 @@
         "laravel/framework": "^11.31",
         "laravel/reverb": "^1.8",
         "laravel/tinker": "^2.9",
-        "livewire/livewire": "^4.1",
+        "livewire/livewire": "^3.6.4",
+        "livewire/volt": "^1.7.0",
         "phpseclib/phpseclib": "~3.0"
     },
     "require-dev": {

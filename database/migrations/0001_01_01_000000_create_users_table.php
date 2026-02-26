@@ -17,8 +17,13 @@ return new class extends Migration
             $table->string('email')->unique();
             $table->timestamp('email_verified_at')->nullable();
             $table->string('password');
+            $table->enum('role', ['admin', 'developer', 'operator'])->default('operator')->comment('用户角色');
+            $table->boolean('is_active')->default(true)->comment('是否激活');
             $table->rememberToken();
             $table->timestamps();
+
+            $table->index('role');
+            $table->index('is_active');
         });
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
