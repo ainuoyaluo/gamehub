@@ -119,7 +119,7 @@ new class extends Component
                 <!-- Authentication -->
                 <button wire:click="logout" class="w-full text-start">
                     <x-responsive-nav-link>
-                        {{ __('Log Out') }}
+                        退出登录
                     </x-responsive-nav-link>
                 </button>
             </div>
