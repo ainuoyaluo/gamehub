@@ -1,0 +1,88 @@
+<?php
+
+namespace App\Livewire\Servers;
+
+use App\Models\Server;
+use Livewire\Component;
+
+class Edit extends Component
+{
+    public Server $server;
+
+    public $name;
+    public $ip_address;
+    public $environment;
+    public $ssh_port;
+    public $ssh_username;
+    public $ssh_password;
+    public $description;
+    public $bt_panel_url;
+    public $bt_panel_key;
+    public $status;
+
+    protected $rules = [
+        'name' => 'required|string|max:255',
+        'ip_address' => 'required|ip',
+        'environment' => 'required|in:dev,test,prod',
+        'ssh_port' => 'required|integer',
+        'ssh_username' => 'required|string',
+        'ssh_password' => 'nullable|string',
+        'description' => 'nullable|string',
+        'bt_panel_url' => 'nullable|url',
+        'bt_panel_key' => 'nullable|string',
+        'status' => 'required|in:active,inactive',
+    ];
+
+    protected $messages = [
+        'name.required' => '服务器名称为必填项',
+        'ip_address.required' => 'IP地址为必填项',
+        'ip_address.ip' => 'IP地址格式不正确',
+        'environment.required' => '环境类型为必填项',
+        'ssh_port.required' => 'SSH端口为必填项',
+        'ssh_port.integer' => 'SSH端口必须为数字',
+        'ssh_username.required' => 'SSH用户名为必填项',
+        'bt_panel_url.url' => '宝塔面板地址格式不正确',
+        'status.required' => '状态为必填项',
+    ];
+
+    public function mount(Server $server)
+    {
+        $this->server = $server;
+        $this->name = $server->name;
+        $this->ip_address = $server->ip_address;
+        $this->environment = $server->environment;
+        $this->ssh_port = $server->ssh_port;
+        $this->ssh_username = $server->ssh_username;
+        $this->description = $server->description;
+        $this->bt_panel_url = $server->bt_panel_url;
+        $this->bt_panel_key = $server->bt_panel_key;
+        $this->status = $server->status;
+    }
+
+    public function save()
+    {
+        $this->validate();
+
+        $data = $this->only([
+            'name', 'ip_address', 'environment', 'ssh_port',
+            'ssh_username', 'description', 'bt_panel_url',
+            'bt_panel_key', 'status'
+        ]);
+
+        // 只在提供新密码时更新
+        if ($this->ssh_password) {
+            $data['ssh_password'] = $this->ssh_password;
+        }
+
+        $this->server->update($data);
+
+        session()->flash('message', '服务器更新成功');
+        return redirect()->route('servers.index');
+    }
+
+    public function render()
+    {
+        return view('livewire.servers.edit')
+            ->layout('layouts.app');
+    }
+}
