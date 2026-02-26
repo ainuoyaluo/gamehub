@@ -1,0 +1,20 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__sequential-thinking__sequentialthinking",
+      "mcp__fetch__fetch",
+      "Bash(curl:*)",
+      "Bash(if not exist docsplans mkdir docsplans)",
+      "Bash(claude plugin install:*)",
+      "Bash(powershell -Command:*)",
+      "Bash(test:*)",
+      "Bash(composer create-project:*)",
+      "Bash(php artisan:*)",
+      "Bash(composer require:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)"
+    ]
+  },
+  "enabledPlugins": {}
+}
