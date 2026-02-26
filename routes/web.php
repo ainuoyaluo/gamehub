@@ -21,6 +21,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/create', App\Livewire\Projects\Create::class)->name('create');
         Route::get('/{project}/edit', App\Livewire\Projects\Edit::class)->name('edit');
     });
+
+    // 网站管理路由
+    Route::prefix('websites')->name('websites.')->group(function () {
+        Route::get('/', App\Livewire\Websites\Index::class)->name('index');
+        Route::get('/create', App\Livewire\Websites\Create::class)->name('create');
+    });
+
+    // 部署路由
+    Route::prefix('deployments')->name('deployments.')->group(function () {
+        Route::get('/{deployment}', App\Livewire\Deployments\Show::class)->name('show');
+    });
 });
 
 require __DIR__.'/auth.php';
