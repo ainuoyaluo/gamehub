@@ -31,7 +31,16 @@ new class extends Component
                 <!-- Navigation Links -->
                 <div class="hidden space-x-8 sm:-my-px sm:ms-10 sm:flex">
                     <x-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
-                        {{ __('Dashboard') }}
+                        控制台
+                    </x-nav-link>
+                    <x-nav-link :href="route('servers.index')" :active="request()->routeIs('servers.*')" wire:navigate>
+                        服务器
+                    </x-nav-link>
+                    <x-nav-link :href="route('projects.index')" :active="request()->routeIs('projects.*')" wire:navigate>
+                        项目
+                    </x-nav-link>
+                    <x-nav-link :href="route('websites.index')" :active="request()->routeIs('websites.*')" wire:navigate>
+                        网站
                     </x-nav-link>
                 </div>
             </div>
@@ -53,13 +62,13 @@ new class extends Component
 
                     <x-slot name="content">
                         <x-dropdown-link :href="route('profile')" wire:navigate>
-                            {{ __('Profile') }}
+                            个人资料
                         </x-dropdown-link>
 
                         <!-- Authentication -->
                         <button wire:click="logout" class="w-full text-start">
                             <x-dropdown-link>
-                                {{ __('Log Out') }}
+                                退出登录
                             </x-dropdown-link>
                         </button>
                     </x-slot>
@@ -82,7 +91,16 @@ new class extends Component
     <div :class="{'block': open, 'hidden': ! open}" class="hidden sm:hidden">
         <div class="pt-2 pb-3 space-y-1">
             <x-responsive-nav-link :href="route('dashboard')" :active="request()->routeIs('dashboard')" wire:navigate>
-                {{ __('Dashboard') }}
+                控制台
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('servers.index')" :active="request()->routeIs('servers.*')" wire:navigate>
+                服务器
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('projects.index')" :active="request()->routeIs('projects.*')" wire:navigate>
+                项目
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('websites.index')" :active="request()->routeIs('websites.*')" wire:navigate>
+                网站
             </x-responsive-nav-link>
         </div>
 
@@ -95,7 +113,7 @@ new class extends Component
 
             <div class="mt-3 space-y-1">
                 <x-responsive-nav-link :href="route('profile')" wire:navigate>
-                    {{ __('Profile') }}
+                    个人资料
                 </x-responsive-nav-link>
 
                 <!-- Authentication -->
