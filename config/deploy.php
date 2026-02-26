@@ -2,7 +2,7 @@
 
 return [
     // SSH 连接超时（秒）
-    'ssh_timeout' => 300,
+    'ssh_timeout' => 90,
 
     // 默认 SSH 端口
     'default_ssh_port' => 22,

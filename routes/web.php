@@ -26,6 +26,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::prefix('websites')->name('websites.')->group(function () {
         Route::get('/', App\Livewire\Websites\Index::class)->name('index');
         Route::get('/create', App\Livewire\Websites\Create::class)->name('create');
+        Route::get('/{website}/deployments', App\Livewire\Websites\DeploymentsIndex::class)->name('deployments');
     });
 
     // 部署路由

@@ -15,6 +15,16 @@ class DeployWebsiteJob implements ShouldQueue
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     /**
+     * 任务超时时间（秒）
+     */
+    public int $timeout = 900; // 15 分钟
+
+    /**
+     * 最大尝试次数
+     */
+    public int $tries = 3;
+
+    /**
      * 创建新的任务实例
      */
     public function __construct(

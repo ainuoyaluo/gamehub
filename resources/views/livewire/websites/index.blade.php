@@ -49,13 +49,26 @@
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $website->project->name }}</td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
-                                        {{ $website->status === 'running' ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800' }}">
-                                        {{ $website->status === 'running' ? '运行中' : ($website->status === 'stopped' ? '已停止' : '已删除') }}
+                                        @if($website->status === 'running') bg-green-100 text-green-800
+                                        @elseif($website->status === 'stopped') bg-yellow-100 text-yellow-800
+                                        @elseif($website->status === 'deleted') bg-gray-100 text-gray-800
+                                        @else bg-gray-100 text-gray-800
+                                        @endif">
+                                        @if($website->status === 'running') 运行中
+                                        @elseif($website->status === 'stopped') 已停止
+                                        @elseif($website->status === 'deleted') 已删除
+                                        @else {{ $website->status }}
+                                        @endif
                                     </span>
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                    <button wire:click="deploy({{ $website->id }})" class="text-blue-600 hover:text-blue-900 mr-2">更新</button>
-                                    <button wire:click="delete({{ $website->id }})" wire:confirm="确定要删除吗?" class="text-red-600 hover:text-red-900">删除</button>
+                                    @if($website->status !== 'deleted')
+                                        <button wire:click="deploy({{ $website->id }})" class="text-blue-600 hover:text-blue-900 mr-2">更新</button>
+                                        <a href="{{ route('websites.deployments', $website->id) }}" class="text-indigo-600 hover:text-indigo-900 mr-2">日志</a>
+                                        <button wire:click="delete({{ $website->id }})" wire:confirm="确定要删除吗?" class="text-red-600 hover:text-red-900">删除</button>
+                                    @else
+                                        <a href="{{ route('websites.deployments', $website->id) }}" class="text-gray-600 hover:text-gray-900">查看历史</a>
+                                    @endif
                                 </td>
                             </tr>
                         @endforeach

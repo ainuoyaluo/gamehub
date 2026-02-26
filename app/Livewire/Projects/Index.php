@@ -19,6 +19,7 @@ class Index extends Component
         // 检查是否有关联的网站
         if ($project->websites()->count() > 0) {
             session()->flash('error', '该项目下还有网站，无法删除');
+
             return;
         }
 
@@ -29,9 +30,9 @@ class Index extends Component
     public function render()
     {
         $projects = Project::query()
-            ->when($this->search, function($query) {
+            ->when($this->search, function ($query) {
                 $query->where('name', 'like', "%{$this->search}%")
-                      ->orWhere('git_repository', 'like', "%{$this->search}%");
+                    ->orWhere('git_repository', 'like', "%{$this->search}%");
             })
             ->withCount('websites')
             ->latest()

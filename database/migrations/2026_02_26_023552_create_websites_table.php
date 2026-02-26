@@ -31,8 +31,6 @@ return new class extends Migration
             $table->index('server_id');
             $table->index('project_id');
             $table->index('status');
-            $table->index('domain');
-            $table->index('has_ssl');
         });
     }
 

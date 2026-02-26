@@ -6,8 +6,8 @@ use App\Models\Website;
 use App\Models\Server;
 use App\Models\Project;
 use App\Models\Deployment;
+use App\Jobs\DeployWebsiteJob;
 use Livewire\Component;
-use Illuminate\Support\Facades\Process;
 
 class Create extends Component
 {
@@ -23,7 +23,7 @@ class Create extends Component
     protected $rules = [
         'server_id' => 'required|exists:servers,id',
         'project_id' => 'required|exists:projects,id',
-        'domain' => 'required|string|unique:websites,domain',
+        'domain' => 'required|string',
         'branch' => 'required|string',
         'has_database' => 'boolean',
         'has_ssl' => 'boolean',
@@ -35,13 +35,23 @@ class Create extends Component
         'server_id.required' => '请选择服务器',
         'project_id.required' => '请选择项目',
         'domain.required' => '域名为必填项',
-        'domain.unique' => '该域名已存在',
         'branch.required' => '分支名称为必填项',
     ];
 
     public function save()
     {
         $this->validate();
+
+        // 检查同一域名在同一服务器上是否有活跃记录
+        $exists = Website::where('domain', $this->domain)
+            ->where('server_id', $this->server_id)
+            ->where('status', '!=', 'deleted')
+            ->exists();
+
+        if ($exists) {
+            $this->addError('domain', $this->domain.' 在此服务器上已存在活跃部署');
+            return;
+        }
 
         $website = Website::create([
             'server_id' => $this->server_id,
@@ -64,12 +74,8 @@ class Create extends Component
             'branch' => $website->branch,
         ]);
 
-        // 在后台启动部署进程（不阻塞）
-        Process::start(sprintf(
-            'php "%s" deploy:execute %d create',
-            base_path('artisan'),
-            $deployment->id
-        ));
+        // 分发部署任务到队列
+        DeployWebsiteJob::dispatch($website, 'create');
 
         // 跳转到部署详情页
         return redirect()->route('deployments.show', $deployment->id);

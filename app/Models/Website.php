@@ -4,13 +4,13 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Website extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory;
 
     protected $fillable = [
         'server_id',
@@ -56,13 +56,26 @@ class Website extends Model
         return $this->hasMany(Deployment::class);
     }
 
-    public function latestDeployment(): HasMany
+    public function latestDeployment()
     {
-        return $this->hasMany(Deployment::class)->latest();
+        return $this->hasOne(Deployment::class)->latestOfMany();
     }
 
     public function isRunning(): bool
     {
         return $this->status === 'running';
+    }
+
+    public function isDeleted(): bool
+    {
+        return $this->status === 'deleted';
+    }
+
+    /**
+     * 查询作用域：只查询未删除的网站
+     */
+    public function scopeActive($query)
+    {
+        return $query->where('status', '!=', 'deleted');
     }
 }
