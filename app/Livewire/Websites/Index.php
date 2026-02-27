@@ -61,7 +61,7 @@ class Index extends Component
 
     public function render()
     {
-        $websites = Website::query()->with(['server', 'project'])->when($this->search, function ($query) {
+        $websites = Website::query()->with(['server', 'project', 'latestDeployment'])->when($this->search, function ($query) {
             $query->where('domain', 'like', "%{$this->search}%");
         })->when($this->filterStatus && $this->filterStatus !== '', function ($query) {
             $query->where('status', $this->filterStatus);

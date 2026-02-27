@@ -26,6 +26,7 @@
                     <select wire:model.live="filterStatus" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
                         <option value="">所有状态</option>
                         <option value="running">运行中</option>
+                        <option value="running">已暂停</option>
                         <option value="deleted">已删除</option>
                     </select>
                     <select wire:model.live="filterServer" class="rounded-md border-gray-300 shadow-sm text-sm w-52">
@@ -49,6 +50,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">服务器</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">项目</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">最新部署</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
                     </tr>
                     </thead>
@@ -83,6 +85,17 @@
                                         @endif
                                     </span>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm">
+                                @if($website->latestDeployment)
+                                    <a href="{{ route('deployments.show', $website->latestDeployment->id) }}"
+                                       class="flex flex-col text-blue-600 hover:text-blue-900 hover:underline">
+                                        <span class="text-xs">{{ $website->latestDeployment->created_at->diffForHumans() }}</span>
+                                        <span class="text-xs text-gray-400">{{ $website->latestDeployment->created_at->format('Y-m-d H:i') }}</span>
+                                    </a>
+                                @else
+                                    <span class="text-xs text-gray-400">暂无部署</span>
+                                @endif
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 @if($website->status !== 'deleted')
                                     <button wire:click="deploy({{ $website->id }})" class="text-blue-600 hover:text-blue-900 mr-2">更新</button>
@@ -96,7 +109,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="5" class="px-6 py-8 text-center text-gray-500">
+                            <td colspan="6" class="px-6 py-8 text-center text-gray-500">
                                 <div class="flex flex-col items-center">
                                     <svg class="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
