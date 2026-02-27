@@ -99,7 +99,7 @@ class DeployService
         $scriptContent = $this->getScriptContent($action);
 
         // 创建临时脚本文件路径
-        $tempScriptPath = "/tmp/deploy_{$this->website->id}_{$action}_".uniqid().'.sh';
+        $tempScriptPath = "/tmp/deploy_{$this->website->id}_{$action}_".uniqid('', true).'.sh';
 
         $this->appendLog($deployment, "准备执行部署脚本 (临时文件: {$tempScriptPath})");
 
@@ -186,48 +186,30 @@ class DeployService
             $this->appendLog($deployment, "项目: {$this->website->project->name}");
             $this->appendLog($deployment, "项目类型: {$projectTypeName} ({$projectType})");
 
-            // 0. 检查宝塔面板中是否已存在该网站（先检查宝塔，再检查目录）
+            // 0. 检查宝塔面板中是否已存在该网站
             $this->appendLog($deployment, '[0/3] 检查并清理已存在的资源...');
 
             try {
                 $existingSite = $this->baoTaService->getWebsiteByDomain($this->website->domain);
                 if ($existingSite) {
                     $this->appendLog($deployment, "⚠ 检测到宝塔面板中已存在该网站 (ID: {$existingSite['id']})");
-                    $this->appendLog($deployment, "正在删除旧网站记录...");
+                    $this->appendLog($deployment, "正在通过宝塔 API 删除旧网站...");
 
                     $this->baoTaService->deleteWebsite(
                         siteId: $existingSite['id'],
-                        deleteFiles: true,  // 同时删除文件
-                        deleteDatabase: true
+                        deleteFiles: true,  // 宝塔会同时删除目录、配置和数据库
                     );
 
-                    $this->appendLog($deployment, "✓ 旧网站记录已删除");
+                    $this->appendLog($deployment, "✓ 旧网站已删除(包括目录和配置)");
 
                     // 等待宝塔删除完成
-                    sleep(2);
+                    sleep(3);
+                } else {
+                    $this->appendLog($deployment, "✓ 宝塔面板中无同名网站");
                 }
             } catch (\Exception $e) {
                 // 查询失败不影响继续部署
                 $this->appendLog($deployment, "⚠ 检查宝塔网站记录时出错: {$e->getMessage()}");
-            }
-
-            // 检查并清理已存在的目录
-            $websiteDir = "/www/wwwroot/{$this->website->domain}";
-            $checkResult = $this->sshService->execute("[ -d '{$websiteDir}' ] && echo 'exists' || echo 'not_exists'");
-
-            if ($checkResult['success'] && str_contains($checkResult['output'], 'exists')) {
-                $this->appendLog($deployment, "⚠ 检测到目录已存在: {$websiteDir}");
-                $this->appendLog($deployment, "正在清理旧目录...");
-
-                // 先解锁 .user.ini 文件
-                $this->sshService->execute("chattr -i '{$websiteDir}/.user.ini' 2>/dev/null || true");
-
-                $cleanResult = $this->sshService->execute("rm -rf '{$websiteDir}'");
-                if ($cleanResult['success']) {
-                    $this->appendLog($deployment, "✓ 旧目录已清理");
-                } else {
-                    throw new \RuntimeException("清理旧目录失败: {$cleanResult['error']}");
-                }
             }
 
             // 1. 通过宝塔 API 创建网站和数据库
@@ -435,42 +417,71 @@ class DeployService
             $this->appendLog($deployment, "项目: {$this->website->project->name}");
             $this->appendLog($deployment, "项目类型: {$projectTypeName} ({$projectType})");
 
-            // 1. 执行删除脚本（清理代码）
-            $this->appendLog($deployment, '[1/2] 清理网站代码...');
-            $result = $this->executeDeployScript('delete', $deployment);
+            // 1. 先执行删除脚本 (停止服务、清理配置)
+            $this->appendLog($deployment, '[1/2] 执行删除脚本清理资源...');
+            $scriptResult = $this->executeDeployScript('delete', $deployment);
 
-            if ($result['success']) {
-                $this->appendLog($deployment, $result['output']);
+            if ($scriptResult['success']) {
+                $this->appendLog($deployment, $scriptResult['output']);
+            } else {
+                // 脚本清理失败不中断流程,继续删除网站
+                $this->appendLog($deployment, '⚠ 脚本清理失败: '.$scriptResult['error']);
+                $this->appendLog($deployment, '继续删除网站和数据库...');
             }
 
-            // 2. 通过宝塔 API 删除网站和数据库
+            // 2. 再通过宝塔 API 删除网站、数据库和文件
             $this->appendLog($deployment, '[2/2] 调用宝塔 API 删除网站和数据库...');
 
             // 获取网站 ID
             $siteInfo = $this->baoTaService->getWebsiteByDomain($this->website->domain);
 
             if ($siteInfo) {
-                $this->baoTaService->deleteWebsite(
-                    siteId: $siteInfo['id'],
-                    deleteFiles: true,
-                    deleteDatabase: $this->website->has_database
-                );
+                // 准备数据库名称(如果有)
+                $databaseName = null;
+                if ($this->website->has_database && $this->website->db_name) {
+                    $databaseName = $this->website->db_name;
+                    $this->appendLog($deployment, "准备删除数据库: {$databaseName}");
+                }
 
-                $this->appendLog($deployment, '✓ 网站和数据库删除成功');
+                try {
+                    // 删除网站(会先尝试删除数据库)
+                    $result = $this->baoTaService->deleteWebsite(
+                        siteId: $siteInfo['id'],
+                        deleteFiles: true,
+                        databaseName: $databaseName
+                    );
+
+                    // 显示数据库删除结果
+                    if ($result['database_attempted']) {
+                        if ($result['database_status'] === 'success') {
+                            $this->appendLog($deployment, "✓ 数据库删除成功: {$databaseName}");
+                        } elseif ($result['database_status'] === 'failed') {
+                            $this->appendLog($deployment, "✗ 数据库删除失败: {$result['database_error']}");
+                            $this->appendLog($deployment, "⚠ 继续删除网站...");
+                        }
+                    }
+
+                    $this->appendLog($deployment, '✓ 网站删除成功');
+                } catch (\Exception $e) {
+                    // 宝塔删除失败,记录错误
+                    $this->appendLog($deployment, '✗ 宝塔删除失败: '.$e->getMessage());
+                }
             } else {
                 $this->appendLog($deployment, '⚠ 警告: 在宝塔面板中未找到该网站');
             }
 
-            $this->appendLog($deployment, '✓ 网站删除成功');
-
+            // 最终状态更新
             $deployment->update([
                 'status' => 'success',
                 'finished_at' => now(),
             ]);
 
+            // 标记网站为已删除状态(保留记录和部署历史)
             $this->website->update([
                 'status' => 'deleted',
             ]);
+
+            $this->appendLog($deployment, '✓ 网站删除完成');
         } catch (\Exception $e) {
             $this->appendLog($deployment, '✗ 异常: '.$e->getMessage());
 
@@ -478,6 +489,12 @@ class DeployService
                 'status' => 'failed',
                 'error_message' => $e->getMessage(),
                 'finished_at' => now(),
+            ]);
+
+            Log::error('删除失败', [
+                'website_id' => $this->website->id,
+                'error' => $e->getMessage(),
+                'trace' => $e->getTraceAsString(),
             ]);
         }
 

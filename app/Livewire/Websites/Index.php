@@ -50,11 +50,8 @@ class Index extends Component
             'branch' => $website->branch,
         ]);
 
-        // 分发删除任务到队列（执行服务器端删除脚本）
+        // 分发删除任务到队列（执行项目配置的删除脚本）
         DeployWebsiteJob::dispatch($website, 'delete');
-
-        // 立即更新状态为 deleted（服务器端异步清理）
-        $website->update(['status' => 'deleted']);
 
         // 跳转到部署详情页查看删除进度
         return redirect()->route('deployments.show', $deployment->id);
@@ -64,10 +61,6 @@ class Index extends Component
     {
         $websites = Website::query()
             ->with(['server', 'project'])
-            // 默认不显示已删除的网站，除非用户筛选
-            ->when($this->filterStatus !== 'deleted', function($query) {
-                $query->where('status', '!=', 'deleted');
-            })
             ->when($this->search, function($query) {
                 $query->where('domain', 'like', "%{$this->search}%");
             })

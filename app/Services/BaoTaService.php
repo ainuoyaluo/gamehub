@@ -14,6 +14,8 @@ class BaoTaService
     protected string $panelUrl;
     protected string $apiKey;
     protected int $timeout;
+    protected int $connectTimeout;
+    protected int $maxRetries;
     protected string $cookieFile;
 
     public function __construct(string $panelUrl, string $apiKey)
@@ -26,6 +28,8 @@ class BaoTaService
 
         $this->apiKey = $apiKey;
         $this->timeout = config('deploy.baota.timeout', 120);
+        $this->connectTimeout = config('deploy.baota.connect_timeout', 30);
+        $this->maxRetries = config('deploy.baota.max_retries', 3);
 
         // Cookie 文件路径
         $this->cookieFile = storage_path('app/baota-cookies/'.md5($this->panelUrl).'.cookie');
@@ -55,61 +59,96 @@ class BaoTaService
             'request_time' => $timestamp,
         ]);
 
-        try {
-            // 确保 endpoint 以斜杠开头
-            $endpoint = '/'.ltrim($endpoint, '/');
-            $url = $this->panelUrl.$endpoint;
+        // 确保 endpoint 以斜杠开头
+        $endpoint = '/'.ltrim($endpoint, '/');
+        $url = $this->panelUrl.$endpoint;
 
-            // 使用 CURL 发送请求（Laravel HTTP 客户端不支持 Cookie 文件）
-            $ch = curl_init();
-            curl_setopt($ch, CURLOPT_URL, $url);
-            curl_setopt($ch, CURLOPT_POST, true);
-            curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($requestData));
-            curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
-            curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
-            curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
+        // 重试机制
+        $lastException = null;
+        for ($attempt = 1; $attempt <= $this->maxRetries; $attempt++) {
+            try {
+                Log::debug("宝塔 API 调用尝试 {$attempt}/{$this->maxRetries}", [
+                    'endpoint' => $endpoint,
+                    'url' => $url,
+                ]);
 
-            // 关键：使用 Cookie 文件
-            curl_setopt($ch, CURLOPT_COOKIEJAR, $this->cookieFile);
-            curl_setopt($ch, CURLOPT_COOKIEFILE, $this->cookieFile);
+                // 使用 CURL 发送请求（Laravel HTTP 客户端不支持 Cookie 文件）
+                $ch = curl_init();
+                curl_setopt($ch, CURLOPT_URL, $url);
+                curl_setopt($ch, CURLOPT_POST, true);
+                curl_setopt($ch, CURLOPT_POSTFIELDS, http_build_query($requestData));
+                curl_setopt($ch, CURLOPT_RETURNTRANSFER, true);
+                curl_setopt($ch, CURLOPT_TIMEOUT, $this->timeout);
+                curl_setopt($ch, CURLOPT_CONNECTTIMEOUT, $this->connectTimeout);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYPEER, false);
+                curl_setopt($ch, CURLOPT_SSL_VERIFYHOST, false);
 
-            $response = curl_exec($ch);
-            $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-            $curlError = curl_error($ch);
-            curl_close($ch);
+                // 关键：使用 Cookie 文件
+                curl_setopt($ch, CURLOPT_COOKIEJAR, $this->cookieFile);
+                curl_setopt($ch, CURLOPT_COOKIEFILE, $this->cookieFile);
 
-            if ($curlError) {
-                throw new \RuntimeException("CURL 错误: {$curlError}");
+                $response = curl_exec($ch);
+                $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+                $curlError = curl_error($ch);
+                $curlErrno = curl_errno($ch);
+                $connectTime = curl_getinfo($ch, CURLINFO_CONNECT_TIME);
+                $totalTime = curl_getinfo($ch, CURLINFO_TOTAL_TIME);
+                curl_close($ch);
+
+                if ($curlError) {
+                    $errorType = in_array($curlErrno, [7, 28]) ? '连接超时' : 'CURL 错误';
+                    throw new \RuntimeException("{$errorType}: {$curlError} (errno: {$curlErrno}, 连接耗时: {$connectTime}s, 总耗时: {$totalTime}s)");
+                }
+
+                if ($httpCode !== 200) {
+                    throw new \RuntimeException("API 请求失败: HTTP {$httpCode}, URL: {$url}");
+                }
+
+                $result = json_decode($response, true);
+
+                if (json_last_error() !== JSON_ERROR_NONE) {
+                    throw new \RuntimeException("JSON 解析失败: ".json_last_error_msg().". 响应: ".substr($response, 0, 200));
+                }
+
+                Log::info('宝塔 API 调用成功', [
+                    'endpoint' => $endpoint,
+                    'url' => $url,
+                    'attempt' => $attempt,
+                    'connect_time' => $connectTime,
+                    'total_time' => $totalTime,
+                    'params' => $params,
+                    'response' => $result,
+                ]);
+
+                return $result;
+            } catch (\Exception $e) {
+                $lastException = $e;
+
+                Log::warning("宝塔 API 调用失败 (尝试 {$attempt}/{$this->maxRetries})", [
+                    'endpoint' => $endpoint,
+                    'url' => $url,
+                    'error' => $e->getMessage(),
+                    'will_retry' => $attempt < $this->maxRetries,
+                ]);
+
+                // 如果还有重试次数,等待后重试
+                if ($attempt < $this->maxRetries) {
+                    $waitTime = $attempt * 2; // 递增等待时间: 2s, 4s, 6s...
+                    Log::debug("等待 {$waitTime} 秒后重试");
+                    sleep($waitTime);
+                }
             }
-
-            if ($httpCode !== 200) {
-                throw new \RuntimeException("API 请求失败: HTTP {$httpCode}, URL: {$url}");
-            }
-
-            $result = json_decode($response, true);
-
-            if (json_last_error() !== JSON_ERROR_NONE) {
-                throw new \RuntimeException("JSON 解析失败: ".json_last_error_msg().". 响应: ".substr($response, 0, 200));
-            }
-
-            Log::info('宝塔 API 调用', [
-                'endpoint' => $endpoint,
-                'url' => $url,
-                'params' => $params,
-                'response' => $result,
-            ]);
-
-            return $result;
-        } catch (\Exception $e) {
-            Log::error('宝塔 API 调用失败', [
-                'endpoint' => $endpoint,
-                'url' => $url ?? null,
-                'error' => $e->getMessage(),
-            ]);
-
-            throw new \RuntimeException("宝塔 API 调用失败: {$e->getMessage()}");
         }
+
+        // 所有重试都失败
+        Log::error('宝塔 API 调用最终失败', [
+            'endpoint' => $endpoint,
+            'url' => $url,
+            'total_attempts' => $this->maxRetries,
+            'last_error' => $lastException->getMessage(),
+        ]);
+
+        throw new \RuntimeException("宝塔 API 调用失败 (已重试 {$this->maxRetries} 次): {$lastException->getMessage()}");
     }
 
     /**
@@ -214,15 +253,131 @@ class BaoTaService
     }
 
     /**
-     * 删除网站
+     * 获取数据库列表
      */
-    public function deleteWebsite(int $siteId, bool $deleteFiles = true, bool $deleteDatabase = true): array
+    public function getDatabases(string $search = '', int $page = 1, int $limit = 15): array
     {
+        $params = [
+            'table' => 'databases',
+            'search' => $search,
+            'p' => $page,
+            'limit' => $limit,
+            'order' => 'id desc',
+            'tojs' => '',
+        ];
+
+        $result = $this->callApi('/data?action=getData', $params);
+
+        return $result;
+    }
+
+    /**
+     * 根据数据库名获取数据库信息
+     */
+    public function getDatabaseByName(string $databaseName): ?array
+    {
+        $databases = $this->getDatabases($databaseName);
+
+        if (isset($databases['data']) && is_array($databases['data'])) {
+            foreach ($databases['data'] as $db) {
+                if ($db['name'] === $databaseName) {
+                    return $db;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * 删除数据库
+     */
+    public function deleteDatabase(string $databaseName): array
+    {
+        Log::info('开始删除数据库', [
+            'database' => $databaseName,
+            'api_timeout' => $this->timeout,
+        ]);
+
+        try {
+            // 1. 先查询数据库获取 ID
+            $dbInfo = $this->getDatabaseByName($databaseName);
+
+            if (! $dbInfo) {
+                throw new \RuntimeException("数据库不存在: {$databaseName}");
+            }
+
+            // 2. 使用 ID 删除数据库
+            $params = [
+                'id' => $dbInfo['id'],
+                'name' => $databaseName,
+            ];
+
+            $result = $this->callApi('/database?action=DeleteDatabase', $params);
+
+            if (! isset($result['status']) || ! $result['status']) {
+                $errorMsg = $result['msg'] ?? json_encode($result);
+                throw new \RuntimeException("删除数据库失败: {$errorMsg}");
+            }
+
+            Log::info('数据库删除成功', [
+                'database' => $databaseName,
+                'database_id' => $dbInfo['id'],
+                'response' => $result,
+            ]);
+
+            return [
+                'success' => true,
+                'message' => '数据库删除成功',
+            ];
+        } catch (\Exception $e) {
+            Log::error('删除数据库异常', [
+                'database' => $databaseName,
+                'error' => $e->getMessage(),
+                'error_type' => get_class($e),
+            ]);
+            throw $e;
+        }
+    }
+
+    /**
+     * 删除网站(包括数据库和文件)
+     *
+     * 注意:由于我们是单独创建网站和数据库,宝塔不知道它们的关联关系
+     * 所以需要先手动删除数据库,再删除网站
+     */
+    public function deleteWebsite(int $siteId, bool $deleteFiles = true, ?string $databaseName = null): array
+    {
+        $databaseDeleteStatus = null;
+        $databaseDeleteError = null;
+
+        // 1. 如果提供了数据库名,先单独删除数据库
+        if ($databaseName) {
+            try {
+                $this->deleteDatabase($databaseName);
+                Log::info('数据库删除成功', ['database' => $databaseName]);
+                $databaseDeleteStatus = 'success';
+            } catch (\Exception $e) {
+                // 数据库删除失败,记录警告但继续删除网站
+                // 原因可能是:
+                // - 数据库不存在
+                // - API 超时(但实际可能已删除)
+                // - 权限问题
+                Log::warning('删除数据库失败,继续删除网站', [
+                    'database' => $databaseName,
+                    'error' => $e->getMessage(),
+                ]);
+                $databaseDeleteStatus = 'failed';
+                $databaseDeleteError = $e->getMessage();
+            }
+        }
+
+        // 2. 删除网站和文件
         $params = [
             'id' => $siteId,
             'webname' => '',
             'ftp' => 0,
-            'database' => $deleteDatabase ? 1 : 0,
+            'database' => 0,  // 数据库已单独处理
             'path' => $deleteFiles ? 1 : 0,
         ];
 
@@ -235,7 +390,10 @@ class BaoTaService
 
         return [
             'success' => true,
-            'message' => '网站删除成功',
+            'message' => $result['msg'] ?? '网站删除成功',
+            'database_attempted' => $databaseName !== null,
+            'database_status' => $databaseDeleteStatus,
+            'database_error' => $databaseDeleteError,
         ];
     }
 

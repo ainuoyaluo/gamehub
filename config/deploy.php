@@ -30,8 +30,14 @@ return [
 
     // 宝塔 API 配置
     'baota' => [
+        // API 请求超时（秒）- 整个请求的最大时长
         'timeout' => 120,
-        'retry_times' => 3,
+
+        // 连接超时（秒）- TCP 连接建立的最大时长
+        'connect_timeout' => 30,
+
+        // 最大重试次数
+        'max_retries' => 3,
     ],
 
     // 部署轮询配置

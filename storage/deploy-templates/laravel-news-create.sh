@@ -135,7 +135,10 @@ elif [ -f "/www/server/panel/pyenv/bin/supervisorctl" ]; then
 fi
 
 if [ -n "$SUPERVISORCTL" ]; then
-    SUPERVISOR_CONF_DIR="/etc/supervisor/conf.d/"
+    # 确保配置目录存在
+    SUPERVISOR_CONF_DIR="/etc/supervisor/conf.d"
+    mkdir -p "$SUPERVISOR_CONF_DIR"
+
     SUPERVISOR_CONF="${SUPERVISOR_CONF_DIR}/larahub-queue-${SITE_NAME}.conf"
 
     # 检测PHP路径
