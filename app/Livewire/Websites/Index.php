@@ -16,6 +16,8 @@ class Index extends Component
     public $search = '';
     public $filterStatus = '';
     public $filterServer = '';
+    public $filterProject = '';
+    public $perPage = 10;
 
     public function deploy($websiteId, $action = 'update')
     {
@@ -24,10 +26,10 @@ class Index extends Component
         // 创建部署记录
         $deployment = \App\Models\Deployment::create([
             'website_id' => $website->id,
-            'user_id' => auth()->id(),
-            'type' => $action,
-            'status' => 'pending',
-            'branch' => $website->branch,
+            'user_id'    => auth()->id(),
+            'type'       => $action,
+            'status'     => 'pending',
+            'branch'     => $website->branch,
         ]);
 
         // 分发部署任务到队列
@@ -44,10 +46,10 @@ class Index extends Component
         // 创建删除类型的部署记录
         $deployment = \App\Models\Deployment::create([
             'website_id' => $website->id,
-            'user_id' => auth()->id(),
-            'type' => 'delete',
-            'status' => 'pending',
-            'branch' => $website->branch,
+            'user_id'    => auth()->id(),
+            'type'       => 'delete',
+            'status'     => 'pending',
+            'branch'     => $website->branch,
         ]);
 
         // 分发删除任务到队列（执行项目配置的删除脚本）
@@ -59,25 +61,23 @@ class Index extends Component
 
     public function render()
     {
-        $websites = Website::query()
-            ->with(['server', 'project'])
-            ->when($this->search, function($query) {
-                $query->where('domain', 'like', "%{$this->search}%");
-            })
-            ->when($this->filterStatus && $this->filterStatus !== '', function($query) {
-                $query->where('status', $this->filterStatus);
-            })
-            ->when($this->filterServer, function($query) {
-                $query->where('server_id', $this->filterServer);
-            })
-            ->latest()
-            ->paginate(10);
+        $websites = Website::query()->with(['server', 'project'])->when($this->search, function ($query) {
+            $query->where('domain', 'like', "%{$this->search}%");
+        })->when($this->filterStatus && $this->filterStatus !== '', function ($query) {
+            $query->where('status', $this->filterStatus);
+        })->when($this->filterServer, function ($query) {
+            $query->where('server_id', $this->filterServer);
+        })->when($this->filterProject, function ($query) {
+            $query->where('project_id', $this->filterProject);
+        })->latest()->paginate($this->perPage);
 
-        $servers = Server::where('status', 'active')->get();
+        $servers  = Server::where('status', 'active')->get();
+        $projects = Project::all();
 
         return view('livewire.websites.index', [
             'websites' => $websites,
-            'servers' => $servers,
+            'servers'  => $servers,
+            'projects' => $projects,
         ])->layout('layouts.app');
     }
 }

@@ -40,7 +40,16 @@
                         @foreach ($servers as $server)
                             <tr>
                                 <td class="px-6 py-4 whitespace-nowrap">{{ $server->name }}</td>
-                                <td class="px-6 py-4 whitespace-nowrap">{{ $server->ip_address }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap">
+                                    @if($server->bt_panel_url)
+                                        <a href="{{ $server->bt_panel_url }}" target="_blank" rel="noopener noreferrer"
+                                           class="text-blue-600 hover:text-blue-900 hover:underline">
+                                            {{ $server->ip_address }}
+                                        </a>
+                                    @else
+                                        {{ $server->ip_address }}
+                                    @endif
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
                                         {{ $server->environment === 'prod' ? 'bg-red-100 text-red-800' : '' }}
