@@ -62,9 +62,7 @@
                                 </a>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <div class="text-sm">
-                                    <div class="font-medium text-gray-900">{{ $website->server->ip_address }}</div>
-                                </div>
+                                <x-server-tooltip :server="$website->server" />
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">{{ $website->project->name }}</td>
                             <td class="px-6 py-4 whitespace-nowrap">
