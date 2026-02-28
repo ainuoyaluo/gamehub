@@ -34,19 +34,39 @@ echo "=========================================="
 echo "✓ 开始部署..."
 
 # 1. 清理默认文件（宝塔 API 已创建网站）
-echo "[1/12] 清理默认文件..."
+echo "[1/13] 清理默认文件..."
 cd "$SITE_PATH"
 rm -f 404.html index.html .htaccess
 timeout 5 chattr -i .user.ini 2>/dev/null || true
 rm -f .user.ini
 
-# 2. 克隆代码
-echo "[2/12] 克隆代码 (分支: $BRANCH)..."
+# 2. 检查并安装 Git
+echo "[2/13] 检查 Git 环境..."
+if ! command -v git &> /dev/null; then
+    echo "Git 未安装,正在自动安装..."
+    # CentOS/Rocky Linux
+    yum install -y git 2>/dev/null || \
+    # Ubuntu/Debian
+    apt-get update && apt-get install -y git 2>/dev/null || \
+    # Alpine Linux
+    apk add --no-cache git 2>/dev/null || true
+
+    # 验证安装
+    if command -v git &> /dev/null; then
+        echo "✓ Git 安装成功: $(git --version)"
+    else
+        echo "✗ Git 安装失败,无法继续部署" >&2
+        exit 1
+    fi
+fi
+
+# 3. 克隆代码
+echo "[3/13] 克隆代码 (分支: $BRANCH)..."
 git clone -b "$BRANCH" "$GIT_REPO"
 cd larahub
 
-# 3. 配置网站运行目录
-echo "[3/12] 配置网站运行目录..."
+# 4. 配置网站运行目录
+echo "[4/13] 配置网站运行目录..."
 NGINX_CONF="/www/server/panel/vhost/nginx/${DOMAIN}.conf"
 if [ -f "$NGINX_CONF" ]; then
     sed -i "s|root $SITE_PATH;|root $SITE_PATH/larahub/public;|g" "$NGINX_CONF"
@@ -54,8 +74,8 @@ else
     echo "⚠ 警告: Nginx配置文件不存在: $NGINX_CONF" >&2
 fi
 
-# 4. 配置Laravel伪静态
-echo "[4/12] 配置伪静态..."
+# 5. 配置Laravel伪静态
+echo "[5/13] 配置伪静态..."
 REWRITE_CONF="/www/server/panel/vhost/rewrite/${DOMAIN}.conf"
 cat > "$REWRITE_CONF" <<'EOF'
 location / {
@@ -63,20 +83,20 @@ location / {
 }
 EOF
 
-# 5. 重载Nginx
-echo "[5/12] 重载Nginx..."
+# 6. 重载Nginx
+echo "[6/13] 重载Nginx..."
 nginx -t && nginx -s reload
 
-# 6. 配置环境
-echo "[6/12] 配置环境..."
+# 7. 配置环境
+echo "[7/13] 配置环境..."
 cp .env.example .env
 # 配置数据库连接(使用域名作为数据库名、用户名和密码)
 sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DOMAIN/" .env
 sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DOMAIN/" .env
 sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
 
-# 7. 安装后端依赖
-echo "[7/13] 安装后端依赖..."
+# 8. 安装后端依赖
+echo "[8/13] 安装后端依赖..."
 # 检查并启用 fileinfo 扩展,解禁必要的 PHP 函数
 PHP_VERSION="82"  # PHP 8.2
 PHP_INI="/www/server/php/${PHP_VERSION}/etc/php.ini"
@@ -110,8 +130,8 @@ fi
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan key:generate
 
-# 8. 编译前端资源
-echo "[8/13] 编译前端资源..."
+# 9. 编译前端资源
+echo "[9/13] 编译前端资源..."
 # 检查是否存在 package.json
 if [ -f "package.json" ]; then
     # 检查 npm 是否已安装
@@ -142,8 +162,8 @@ else
     echo "⚠ 未找到 package.json,跳过前端编译"
 fi
 
-# 9. 权限设置
-echo "[9/13] 设置权限..."
+# 10. 权限设置
+echo "[10/13] 设置权限..."
 mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 rm -f storage/logs/*.log
 touch storage/logs/laravel.log storage/logs/queue-worker.log storage/logs/fetch.log storage/logs/rss.log
@@ -157,16 +177,16 @@ cd public
 [ -f "ads.txt.example" ] && cp ads.txt.example ads.txt && chmod 777 ads.txt
 cd ..
 
-# 10. 数据库迁移
-echo "[10/13] 数据库迁移..."
+# 11. 数据库迁移
+echo "[11/13] 数据库迁移..."
 php artisan migrate --seed
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
 
-# 10. 设置站点垂直领域（可选）
+# 12. 设置站点垂直领域（可选）
 if [ -n "$VERTICAL_FIELD" ]; then
-    echo "[11/13] 设置站点垂直领域: $VERTICAL_FIELD"
+    echo "[12/13] 设置站点垂直领域: $VERTICAL_FIELD"
     VERTICAL_FIELD_ESCAPED=$(printf "%s" "$VERTICAL_FIELD" | sed "s/'/''/g")
 
     if UPDATE_RESULT=$(timeout 30 php artisan tinker --no-interaction --execute="DB::table('sites')->update(['vertical_field' => '${VERTICAL_FIELD_ESCAPED}']); echo 'SUCCESS';" 2>&1); then
@@ -181,11 +201,11 @@ if [ -n "$VERTICAL_FIELD" ]; then
         exit 1
     fi
 else
-    echo "[11/13] 跳过垂直领域设置"
+    echo "[12/13] 跳过垂直领域设置"
 fi
 
-# 11. 配置队列Worker
-echo "[12/13] 配置队列Worker..."
+# 13. 配置队列Worker
+echo "[13/13] 配置队列Worker..."
 SITE_NAME=$(echo "$DOMAIN" | sed 's/\..*//')
 
 # 检查Supervisor是否可用
@@ -245,8 +265,8 @@ else
     echo "⚠ 警告: Supervisor未安装，跳过队列配置"
 fi
 
-# 12. 首次执行文章采集
-echo "[13/13] 首次执行文章采集..."
+# 14. 首次执行文章采集
+echo "[14/14] 首次执行文章采集..."
 cd "$SITE_PATH/larahub"
 sudo -u www php artisan fetch:article >> storage/logs/fetch.log 2>&1 &
 echo "✓ 文章采集已在后台执行"
