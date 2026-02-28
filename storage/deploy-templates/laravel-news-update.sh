@@ -21,9 +21,8 @@ VERTICAL_FIELD=$(echo "$VERTICAL_FIELD" | xargs)
 
 WEBROOT="/www/wwwroot"
 SITE_PATH="$WEBROOT/$DOMAIN"
-LARAHUB_PATH="$SITE_PATH/larahub"
 
-if [ ! -d "$LARAHUB_PATH" ]; then
+if [ ! -d "$SITE_PATH" ]; then
     echo "✗ 错误: 站点不存在 $DOMAIN" >&2
     exit 1
 fi
@@ -42,11 +41,9 @@ rm -f 404.html index.html .htaccess
 timeout 5 chattr -i .user.ini 2>/dev/null || true
 rm -f .user.ini
 
-# 清理 larahub/public 目录
-timeout 5 chattr -i larahub/public/.user.ini 2>/dev/null || true
-rm -f larahub/public/.user.ini
-
-cd "$LARAHUB_PATH"
+# 清理 public 目录
+timeout 5 chattr -i public/.user.ini 2>/dev/null || true
+rm -f public/.user.ini
 
 # 自动丢弃日志文件、.gitignore 和 cookie 文件的修改
 echo "清理无关文件差异..."

@@ -106,13 +106,16 @@ class DeployService
         // 构建脚本执行命令
         $scriptArgs = escapeshellarg($this->website->domain);
         if ($action !== 'delete') {
+            // 传递 Git 仓库地址
+            $project = $this->website->project;
+            $gitRepo = $project->git_repository ?? '';
             $scriptArgs .= ' '.escapeshellarg($this->website->branch);
-            if ($this->website->vertical_field) {
-                $scriptArgs .= ' '.escapeshellarg($this->website->vertical_field);
-            }
+            $scriptArgs .= ' '.escapeshellarg($gitRepo);
+
+            // 始终传递 vertical_field (即使为空),保证参数位置固定
+            $scriptArgs .= ' '.escapeshellarg($this->website->vertical_field ?? '');
 
             // 传递 Git 认证信息
-            $project = $this->website->project;
             if ($project->git_auth_type === 'password' && $project->git_username && $project->git_password) {
                 $scriptArgs .= ' '.escapeshellarg($project->git_username);
                 $scriptArgs .= ' '.escapeshellarg($project->git_password);

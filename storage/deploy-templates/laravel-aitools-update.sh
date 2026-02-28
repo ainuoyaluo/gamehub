@@ -19,9 +19,8 @@ BRANCH=$(echo "$BRANCH" | xargs)
 
 WEBROOT="/www/wwwroot"
 SITE_PATH="$WEBROOT/$DOMAIN"
-AITOOLS_PATH="$SITE_PATH/aitools"
 
-if [ ! -d "$AITOOLS_PATH" ]; then
+if [ ! -d "$SITE_PATH" ]; then
     echo "✗ 错误: 站点不存在 $DOMAIN" >&2
     exit 1
 fi
@@ -37,11 +36,9 @@ rm -f 404.html index.html .htaccess
 timeout 5 chattr -i .user.ini 2>/dev/null || true
 rm -f .user.ini
 
-# 清理 aitools/public 目录
-timeout 5 chattr -i aitools/public/.user.ini 2>/dev/null || true
-rm -f aitools/public/.user.ini
-
-cd "$AITOOLS_PATH"
+# 清理 public 目录
+timeout 5 chattr -i public/.user.ini 2>/dev/null || true
+rm -f public/.user.ini
 
 # 自动丢弃日志文件、.gitignore 的修改
 echo "清理无关文件差异..."

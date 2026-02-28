@@ -1,31 +1,74 @@
 #!/bin/bash
 # Laravel 资讯站部署脚本
-# 用法: ./laravel-news-create.sh 域名 分支名 [垂直领域]
-# 示例: ./laravel-news-create.sh news.example.com master finance
+# 用法: ./laravel-news-create.sh 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码]
+# 示例: ./laravel-news-create.sh news.example.com master https://git.example.com/repo.git finance username password
 
 set -e
 
 DOMAIN="$1"
 BRANCH="${2:-master}"
-VERTICAL_FIELD="${3:-}"
+GIT_REPO="$3"
+VERTICAL_FIELD="${4:-}"
+GIT_USERNAME="$5"
+GIT_PASSWORD="$6"
 
-if [ -z "$DOMAIN" ] || [ -z "$BRANCH" ]; then
-    echo "用法: $0 域名 分支名 [垂直领域]" >&2
+if [ -z "$DOMAIN" ] || [ -z "$BRANCH" ] || [ -z "$GIT_REPO" ]; then
+    echo "用法: $0 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码]" >&2
     exit 1
 fi
 
 # 去除空格
 DOMAIN=$(echo "$DOMAIN" | xargs)
 BRANCH=$(echo "$BRANCH" | xargs)
+GIT_REPO=$(echo "$GIT_REPO" | xargs)
 VERTICAL_FIELD=$(echo "$VERTICAL_FIELD" | xargs)
 
 WEBROOT="/www/wwwroot"
 SITE_PATH="$WEBROOT/$DOMAIN"
-GIT_REPO="git@git.ainuoya.cn:h5-web/larahub.git"
+
+# URL 编码函数(纯 Bash 实现)
+urlencode() {
+    local string="$1"
+    local strlen=${#string}
+    local encoded=""
+    local pos c o
+
+    for (( pos=0 ; pos<strlen ; pos++ )); do
+        c=${string:$pos:1}
+        case "$c" in
+            [-_.~a-zA-Z0-9] ) o="${c}" ;;
+            * ) printf -v o '%%%02x' "'$c"
+        esac
+        encoded+="${o}"
+    done
+    echo "${encoded}"
+}
+
+# 处理 Git 仓库 URL (私有仓库需嵌入凭证)
+if [ -n "$GIT_USERNAME" ] && [ -n "$GIT_PASSWORD" ]; then
+    # URL编码用户名和密码中的特殊字符
+    GIT_USERNAME_ENCODED=$(urlencode "$GIT_USERNAME")
+    GIT_PASSWORD_ENCODED=$(urlencode "$GIT_PASSWORD")
+
+    # 从 URL 中提取协议后的部分(支持 http:// 和 https://)
+    if [[ "$GIT_REPO" == https://* ]]; then
+        GIT_REPO_PATH="${GIT_REPO#https://}"
+        GIT_REPO="https://${GIT_USERNAME_ENCODED}:${GIT_PASSWORD_ENCODED}@${GIT_REPO_PATH}"
+    elif [[ "$GIT_REPO" == http://* ]]; then
+        GIT_REPO_PATH="${GIT_REPO#http://}"
+        GIT_REPO="http://${GIT_USERNAME_ENCODED}:${GIT_PASSWORD_ENCODED}@${GIT_REPO_PATH}"
+    fi
+fi
 
 echo "=========================================="
 echo "部署资讯站: $DOMAIN"
 echo "Git分支: $BRANCH"
+# 隐藏凭证信息,显示仓库地址
+if [[ "$GIT_REPO" == *@* ]]; then
+    echo "Git仓库: ${GIT_REPO#*@}"  # 显示 @ 之后的部分
+else
+    echo "Git仓库: $GIT_REPO"
+fi
 if [ -n "$VERTICAL_FIELD" ]; then
     echo "垂直领域: $VERTICAL_FIELD"
 fi
@@ -60,16 +103,17 @@ if ! command -v git &> /dev/null; then
     fi
 fi
 
-# 3. 克隆代码
-echo "[3/13] 克隆代码 (分支: $BRANCH)..."
-git clone -b "$BRANCH" "$GIT_REPO"
-cd larahub
+# 3. 克隆代码到当前目录
+echo "[3/13] 克隆代码"
+git clone -b "$BRANCH" "$GIT_REPO" .
+echo "✓ 代码已克隆到: $SITE_PATH"
 
-# 4. 配置网站运行目录
+# 4. 配置网站运行目录为 /public
 echo "[4/13] 配置网站运行目录..."
 NGINX_CONF="/www/server/panel/vhost/nginx/${DOMAIN}.conf"
 if [ -f "$NGINX_CONF" ]; then
-    sed -i "s|root $SITE_PATH;|root $SITE_PATH/larahub/public;|g" "$NGINX_CONF"
+    sed -i "s|root $SITE_PATH;|root $SITE_PATH/public;|g" "$NGINX_CONF"
+    echo "✓ Nginx 根目录已设置为: $SITE_PATH/public"
 else
     echo "⚠ 警告: Nginx配置文件不存在: $NGINX_CONF" >&2
 fi
@@ -233,7 +277,7 @@ if [ -n "$SUPERVISORCTL" ]; then
     cat > "$SUPERVISOR_CONF" <<EOF
 [program:larahub-queue-${SITE_NAME}]
 process_name=%(program_name)s_%(process_num)02d
-command=${PHP_BIN} ${SITE_PATH}/larahub/artisan queue:work database --queue=default --sleep=3 --tries=3 --max-time=3600
+command=${PHP_BIN} ${SITE_PATH}/artisan queue:work database --queue=default --sleep=3 --tries=3 --max-time=3600
 autostart=true
 autorestart=true
 stopasgroup=true
@@ -241,7 +285,7 @@ killasgroup=true
 user=www
 numprocs=1
 redirect_stderr=true
-stdout_logfile=${SITE_PATH}/larahub/storage/logs/queue-worker.log
+stdout_logfile=${SITE_PATH}/storage/logs/queue-worker.log
 stdout_logfile_maxbytes=10MB
 stdout_logfile_backups=5
 stopwaitsecs=3600
@@ -267,7 +311,7 @@ fi
 
 # 14. 首次执行文章采集
 echo "[14/14] 首次执行文章采集..."
-cd "$SITE_PATH/larahub"
+cd "$SITE_PATH"
 sudo -u www php artisan fetch:article >> storage/logs/fetch.log 2>&1 &
 echo "✓ 文章采集已在后台执行"
 
@@ -277,6 +321,8 @@ echo "✓ 资讯站部署完成!"
 echo "=========================================="
 echo "网站: http://$DOMAIN"
 echo "Git分支: $BRANCH"
+echo "网站目录: $SITE_PATH"
+echo "运行目录: $SITE_PATH/public"
 if [ -n "$VERTICAL_FIELD" ]; then
     echo "垂直领域: $VERTICAL_FIELD"
 fi
