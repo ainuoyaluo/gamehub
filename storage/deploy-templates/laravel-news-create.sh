@@ -75,13 +75,45 @@ sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DOMAIN/" .env
 sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DOMAIN/" .env
 sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
 
-# 7. 安装依赖
-echo "[7/12] 安装依赖..."
+# 7. 安装后端依赖
+echo "[7/13] 安装后端依赖..."
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan key:generate
 
-# 8. 权限设置
-echo "[8/12] 设置权限..."
+# 8. 编译前端资源
+echo "[8/13] 编译前端资源..."
+# 检查是否存在 package.json
+if [ -f "package.json" ]; then
+    # 检查 npm 是否已安装
+    if ! command -v npm &> /dev/null; then
+        echo "npm 未安装,正在安装 Node.js..."
+        # 安装 Node.js 18.x (LTS)
+        curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - 2>/dev/null || true
+        yum install -y nodejs 2>/dev/null || apt-get install -y nodejs 2>/dev/null || true
+
+        # 验证安装
+        if command -v npm &> /dev/null; then
+            echo "✓ Node.js 和 npm 安装成功: $(node -v), npm $(npm -v)"
+        else
+            echo "✗ Node.js 安装失败,跳过前端编译"
+            echo "⚠ 请手动安装 Node.js 后重新部署"
+        fi
+    fi
+
+    # 如果 npm 可用,执行编译
+    if command -v npm &> /dev/null; then
+        # 安装 Node.js 依赖
+        npm install --production=false
+        # 编译前端资源(使用 Laravel Mix)
+        npm run production
+        echo "✓ 前端资源编译完成"
+    fi
+else
+    echo "⚠ 未找到 package.json,跳过前端编译"
+fi
+
+# 9. 权限设置
+echo "[9/13] 设置权限..."
 mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 rm -f storage/logs/*.log
 touch storage/logs/laravel.log storage/logs/queue-worker.log storage/logs/fetch.log storage/logs/rss.log
@@ -95,8 +127,8 @@ cd public
 [ -f "ads.txt.example" ] && cp ads.txt.example ads.txt && chmod 777 ads.txt
 cd ..
 
-# 9. 数据库迁移
-echo "[9/12] 数据库迁移..."
+# 10. 数据库迁移
+echo "[10/13] 数据库迁移..."
 php artisan migrate --seed
 php artisan config:cache
 php artisan route:cache
@@ -104,7 +136,7 @@ php artisan view:cache
 
 # 10. 设置站点垂直领域（可选）
 if [ -n "$VERTICAL_FIELD" ]; then
-    echo "[10/12] 设置站点垂直领域: $VERTICAL_FIELD"
+    echo "[11/13] 设置站点垂直领域: $VERTICAL_FIELD"
     VERTICAL_FIELD_ESCAPED=$(printf "%s" "$VERTICAL_FIELD" | sed "s/'/''/g")
 
     if UPDATE_RESULT=$(timeout 30 php artisan tinker --no-interaction --execute="DB::table('sites')->update(['vertical_field' => '${VERTICAL_FIELD_ESCAPED}']); echo 'SUCCESS';" 2>&1); then
@@ -119,11 +151,11 @@ if [ -n "$VERTICAL_FIELD" ]; then
         exit 1
     fi
 else
-    echo "[10/12] 跳过垂直领域设置"
+    echo "[11/13] 跳过垂直领域设置"
 fi
 
 # 11. 配置队列Worker
-echo "[11/12] 配置队列Worker..."
+echo "[12/13] 配置队列Worker..."
 SITE_NAME=$(echo "$DOMAIN" | sed 's/\..*//')
 
 # 检查Supervisor是否可用
@@ -184,7 +216,7 @@ else
 fi
 
 # 12. 首次执行文章采集
-echo "[12/12] 首次执行文章采集..."
+echo "[13/13] 首次执行文章采集..."
 cd "$SITE_PATH/larahub"
 sudo -u www php artisan fetch:article >> storage/logs/fetch.log 2>&1 &
 echo "✓ 文章采集已在后台执行"

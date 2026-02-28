@@ -1,0 +1,178 @@
+#!/bin/bash
+# Laravel AI工具站部署脚本
+# 用法: ./laravel-aitools-create.sh 域名 分支名 [Git用户名] [Git密码]
+# 示例: ./laravel-aitools-create.sh aitools.example.com master username password
+
+set -e
+
+DOMAIN="$1"
+BRANCH="${2:-master}"
+GIT_USERNAME="$3"
+GIT_PASSWORD="$4"
+
+if [ -z "$DOMAIN" ] || [ -z "$BRANCH" ]; then
+    echo "用法: $0 域名 分支名 [Git用户名] [Git密码]" >&2
+    exit 1
+fi
+
+# 去除空格
+DOMAIN=$(echo "$DOMAIN" | xargs)
+BRANCH=$(echo "$BRANCH" | xargs)
+
+WEBROOT="/www/wwwroot"
+SITE_PATH="$WEBROOT/$DOMAIN"
+
+# URL 编码函数(纯 Bash 实现)
+urlencode() {
+    local string="$1"
+    local strlen=${#string}
+    local encoded=""
+    local pos c o
+
+    for (( pos=0 ; pos<strlen ; pos++ )); do
+        c=${string:$pos:1}
+        case "$c" in
+            [-_.~a-zA-Z0-9] ) o="${c}" ;;
+            * ) printf -v o '%%%02x' "'$c"
+        esac
+        encoded+="${o}"
+    done
+    echo "${encoded}"
+}
+
+# 构建 Git 仓库 URL (如果提供了凭证,则嵌入URL中)
+if [ -n "$GIT_USERNAME" ] && [ -n "$GIT_PASSWORD" ]; then
+    # URL编码用户名和密码中的特殊字符
+    GIT_USERNAME_ENCODED=$(urlencode "$GIT_USERNAME")
+    GIT_PASSWORD_ENCODED=$(urlencode "$GIT_PASSWORD")
+    GIT_REPO="https://${GIT_USERNAME_ENCODED}:${GIT_PASSWORD_ENCODED}@git.ainuoya.cn/h5-web/aitools.git"
+else
+    GIT_REPO="https://git.ainuoya.cn/h5-web/aitools.git"
+fi
+
+echo "=========================================="
+echo "部署AI工具站: $DOMAIN"
+echo "Git分支: $BRANCH"
+echo "=========================================="
+
+echo "✓ 开始部署..."
+
+# 1. 清理默认文件(宝塔 API 已创建网站)
+echo "[1/9] 清理默认文件..."
+cd "$SITE_PATH"
+rm -f 404.html index.html .htaccess
+timeout 5 chattr -i .user.ini 2>/dev/null || true
+rm -f .user.ini
+
+# 2. 克隆代码
+echo "[2/9] 克隆代码 (分支: $BRANCH)..."
+git clone -b "$BRANCH" "$GIT_REPO" aitools
+cd aitools
+
+# 3. 配置网站运行目录
+echo "[3/9] 配置网站运行目录..."
+NGINX_CONF="/www/server/panel/vhost/nginx/${DOMAIN}.conf"
+if [ -f "$NGINX_CONF" ]; then
+    sed -i "s|root $SITE_PATH;|root $SITE_PATH/aitools/public;|g" "$NGINX_CONF"
+else
+    echo "⚠ 警告: Nginx配置文件不存在: $NGINX_CONF" >&2
+fi
+
+# 4. 配置Laravel伪静态
+echo "[4/9] 配置伪静态..."
+REWRITE_CONF="/www/server/panel/vhost/rewrite/${DOMAIN}.conf"
+cat > "$REWRITE_CONF" <<'EOF'
+location / {
+    try_files $uri $uri/ /index.php?$query_string;
+}
+EOF
+
+# 5. 重载Nginx
+echo "[5/9] 重载Nginx..."
+nginx -t && nginx -s reload
+
+# 6. 配置环境
+echo "[6/9] 配置环境..."
+cp .env.example .env
+# 配置数据库连接(使用域名作为数据库名、用户名和密码)
+sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DOMAIN/" .env
+sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DOMAIN/" .env
+sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
+
+# 7. 安装依赖
+echo "[7/10] 安装后端依赖..."
+# 检查并启用 fileinfo 扩展
+PHP_VERSION="82"  # PHP 8.2
+PHP_INI="/www/server/php/${PHP_VERSION}/etc/php.ini"
+if [ -f "$PHP_INI" ]; then
+    if ! grep -q "^extension=fileinfo" "$PHP_INI" 2>/dev/null; then
+        echo "启用 fileinfo 扩展..."
+        echo "extension=fileinfo" >> "$PHP_INI"
+        # 重启 PHP-FPM
+        systemctl restart php-fpm-${PHP_VERSION} 2>/dev/null || /etc/init.d/php-fpm-${PHP_VERSION} restart 2>/dev/null || true
+    fi
+fi
+# 更新 Composer 到最新版本
+composer self-update 2>/dev/null || true
+# 安装依赖
+COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
+php artisan key:generate
+
+# 8. 安装前端依赖并编译
+echo "[8/10] 编译前端资源..."
+# 检查是否存在 package.json
+if [ -f "package.json" ]; then
+    # 检查 npm 是否已安装
+    if ! command -v npm &> /dev/null; then
+        echo "npm 未安装,正在安装 Node.js..."
+        # 安装 Node.js 18.x (LTS)
+        curl -fsSL https://rpm.nodesource.com/setup_18.x | bash - 2>/dev/null || true
+        yum install -y nodejs 2>/dev/null || apt-get install -y nodejs 2>/dev/null || true
+
+        # 验证安装
+        if command -v npm &> /dev/null; then
+            echo "✓ Node.js 和 npm 安装成功: $(node -v), npm $(npm -v)"
+        else
+            echo "✗ Node.js 安装失败,跳过前端编译"
+            echo "⚠ 请手动安装 Node.js 后重新部署"
+        fi
+    fi
+
+    # 如果 npm 可用,执行编译
+    if command -v npm &> /dev/null; then
+        # 安装 Node.js 依赖
+        npm install --production=false
+        # 编译前端资源
+        npm run build
+        echo "✓ 前端资源编译完成"
+    fi
+else
+    echo "⚠ 未找到 package.json,跳过前端编译"
+fi
+
+# 9. 权限设置
+echo "[9/10] 设置权限..."
+mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
+rm -f storage/logs/*.log
+touch storage/logs/laravel.log
+chown -R www:www storage bootstrap public
+find storage -type d -exec chmod 775 {} \;
+find storage -type f -exec chmod 664 {} \;
+chmod 777 storage/logs
+chmod 666 storage/logs/*.log
+chmod -R 775 bootstrap/cache
+
+# 10. 数据库迁移、填充和缓存优化
+echo "[10/10] 数据库迁移、填充和缓存优化..."
+php artisan migrate --seed
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+
+echo ""
+echo "=========================================="
+echo "✓ AI工具站部署完成!"
+echo "=========================================="
+echo "网站: http://$DOMAIN"
+echo "Git分支: $BRANCH"
+echo ""

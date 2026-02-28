@@ -110,6 +110,13 @@ class DeployService
             if ($this->website->vertical_field) {
                 $scriptArgs .= ' '.escapeshellarg($this->website->vertical_field);
             }
+
+            // 传递 Git 认证信息
+            $project = $this->website->project;
+            if ($project->git_auth_type === 'password' && $project->git_username && $project->git_password) {
+                $scriptArgs .= ' '.escapeshellarg($project->git_username);
+                $scriptArgs .= ' '.escapeshellarg($project->git_password);
+            }
         }
 
         // 将脚本写入临时文件并执行
