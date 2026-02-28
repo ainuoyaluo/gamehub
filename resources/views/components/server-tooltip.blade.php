@@ -1,8 +1,11 @@
-@props(['server'])
+@props([
+    'server',
+    'triggerClass' => 'font-medium text-gray-900 cursor-pointer hover:text-blue-600 transition-colors',
+])
 
 <div class="text-sm relative" x-data="{ showTooltip: false, hoverTimeout: null }">
     <!-- 触发元素 -->
-    <div class="font-medium text-gray-900 cursor-pointer hover:text-blue-600 transition-colors"
+    <div class="{{ $triggerClass }}"
          @mouseenter="clearTimeout(hoverTimeout); showTooltip = true;"
          @mouseleave="hoverTimeout = setTimeout(() => { showTooltip = false; }, 100);">
         {{ $server->ip_address }}

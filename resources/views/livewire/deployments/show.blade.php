@@ -18,11 +18,19 @@
                 <div class="mb-6 grid grid-cols-2 gap-4">
                     <div>
                         <p class="text-sm text-gray-600">网站域名</p>
-                        <p class="font-medium">{{ $deployment->website->domain }}</p>
+                        <a href="http://{{ $deployment->website->domain }}"
+                           target="_blank"
+                           rel="noopener noreferrer"
+                           class="font-medium text-blue-600 hover:text-blue-900 hover:underline">
+                            {{ $deployment->website->domain }}
+                        </a>
                     </div>
                     <div>
-                        <p class="text-sm text-gray-600">服务器</p>
-                        <p class="font-medium">{{ $deployment->website->server->name }}</p>
+                        <p class="text-sm text-gray-600">服务器 IP</p>
+                        <x-server-tooltip
+                            :server="$deployment->website->server"
+                            triggerClass="font-medium text-blue-600 cursor-pointer hover:text-blue-900 transition-colors"
+                        />
                     </div>
                     <div>
                         <p class="text-sm text-gray-600">项目</p>
