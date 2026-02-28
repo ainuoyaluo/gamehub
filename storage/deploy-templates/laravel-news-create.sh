@@ -77,6 +77,36 @@ sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
 
 # 7. 安装后端依赖
 echo "[7/13] 安装后端依赖..."
+# 检查并启用 fileinfo 扩展,解禁必要的 PHP 函数
+PHP_VERSION="82"  # PHP 8.2
+PHP_INI="/www/server/php/${PHP_VERSION}/etc/php.ini"
+if [ -f "$PHP_INI" ]; then
+    # 启用 fileinfo 扩展
+    if ! grep -q "^extension=fileinfo" "$PHP_INI" 2>/dev/null; then
+        echo "启用 fileinfo 扩展..."
+        echo "extension=fileinfo" >> "$PHP_INI"
+    fi
+
+    # 解禁 proc_open 和 putenv 函数
+    echo "检查并解禁 PHP 函数..."
+    if grep -q "disable_functions.*proc_open" "$PHP_INI" 2>/dev/null; then
+        echo "解禁 proc_open 函数..."
+        sed -i 's/\(disable_functions.*\)proc_open,\?\s*/\1/g' "$PHP_INI"
+        sed -i 's/\(disable_functions.*\),\s*proc_open/\1/g' "$PHP_INI"
+    fi
+
+    if grep -q "disable_functions.*putenv" "$PHP_INI" 2>/dev/null; then
+        echo "解禁 putenv 函数..."
+        sed -i 's/\(disable_functions.*\)putenv,\?\s*/\1/g' "$PHP_INI"
+        sed -i 's/\(disable_functions.*\),\s*putenv/\1/g' "$PHP_INI"
+    fi
+
+    # 重启 PHP-FPM 使配置生效
+    echo "重启 PHP-FPM..."
+    systemctl restart php-fpm-${PHP_VERSION} 2>/dev/null || /etc/init.d/php-fpm-${PHP_VERSION} restart 2>/dev/null || true
+    echo "✓ PHP 配置已优化"
+fi
+# 安装依赖
 COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan key:generate
 
