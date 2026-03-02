@@ -17,7 +17,7 @@ class DeployWebsiteJob implements ShouldQueue
     /**
      * 任务超时时间（秒）
      */
-    public int $timeout = 900; // 15 分钟
+    public int $timeout = 1800; // 30 分钟
 
     /**
      * 最大尝试次数

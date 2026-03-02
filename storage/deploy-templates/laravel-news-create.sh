@@ -1,7 +1,7 @@
 #!/bin/bash
 # Laravel 资讯站部署脚本
-# 用法: ./laravel-news-create.sh 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码]
-# 示例: ./laravel-news-create.sh news.example.com master https://git.example.com/repo.git finance username password
+# 用法: ./laravel-news-create.sh 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码] [宝塔面板URL] [宝塔API Key]
+# 示例: ./laravel-news-create.sh news.example.com master https://git.example.com/repo.git finance username password https://1.2.3.4:8888 api_key
 
 set -e
 
@@ -11,9 +11,11 @@ GIT_REPO="$3"
 VERTICAL_FIELD="${4:-}"
 GIT_USERNAME="$5"
 GIT_PASSWORD="$6"
+BT_PANEL_URL="$7"
+BT_API_KEY="$8"
 
 if [ -z "$DOMAIN" ] || [ -z "$BRANCH" ] || [ -z "$GIT_REPO" ]; then
-    echo "用法: $0 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码]" >&2
+    echo "用法: $0 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码] [宝塔面板URL] [宝塔API Key]" >&2
     exit 1
 fi
 
@@ -77,14 +79,14 @@ echo "=========================================="
 echo "✓ 开始部署..."
 
 # 1. 清理默认文件（宝塔 API 已创建网站）
-echo "[1/13] 清理默认文件..."
+echo "[1/14] 清理默认文件..."
 cd "$SITE_PATH"
 rm -f 404.html index.html .htaccess
 timeout 5 chattr -i .user.ini 2>/dev/null || true
 rm -f .user.ini
 
 # 2. 检查并安装 Git
-echo "[2/13] 检查 Git 环境..."
+echo "[2/14] 检查 Git 环境..."
 if ! command -v git &> /dev/null; then
     echo "Git 未安装,正在自动安装..."
     # CentOS/Rocky Linux
@@ -104,12 +106,14 @@ if ! command -v git &> /dev/null; then
 fi
 
 # 3. 克隆代码到当前目录
-echo "[3/13] 克隆代码"
+echo "[3/14] 克隆代码"
 git clone -b "$BRANCH" "$GIT_REPO" .
+# 添加到 Git 安全目录，避免所有权警告
+git config --global --add safe.directory "$SITE_PATH"
 echo "✓ 代码已克隆到: $SITE_PATH"
 
 # 4. 配置网站运行目录为 /public
-echo "[4/13] 配置网站运行目录..."
+echo "[4/14] 配置网站运行目录..."
 NGINX_CONF="/www/server/panel/vhost/nginx/${DOMAIN}.conf"
 if [ -f "$NGINX_CONF" ]; then
     sed -i "s|root $SITE_PATH;|root $SITE_PATH/public;|g" "$NGINX_CONF"
@@ -119,7 +123,7 @@ else
 fi
 
 # 5. 配置Laravel伪静态
-echo "[5/13] 配置伪静态..."
+echo "[5/14] 配置伪静态..."
 REWRITE_CONF="/www/server/panel/vhost/rewrite/${DOMAIN}.conf"
 cat > "$REWRITE_CONF" <<'EOF'
 location / {
@@ -128,11 +132,11 @@ location / {
 EOF
 
 # 6. 重载Nginx
-echo "[6/13] 重载Nginx..."
+echo "[6/14] 重载Nginx..."
 nginx -t && nginx -s reload
 
 # 7. 配置环境
-echo "[7/13] 配置环境..."
+echo "[7/14] 配置环境..."
 cp .env.example .env
 # 配置数据库连接(使用域名作为数据库名、用户名和密码)
 sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DOMAIN/" .env
@@ -140,42 +144,110 @@ sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DOMAIN/" .env
 sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
 
 # 8. 安装后端依赖
-echo "[8/13] 安装后端依赖..."
+echo "[8/14] 安装后端依赖..."
 # 检查并启用 fileinfo 扩展,解禁必要的 PHP 函数
 PHP_VERSION="82"  # PHP 8.2
 PHP_INI="/www/server/php/${PHP_VERSION}/etc/php.ini"
 if [ -f "$PHP_INI" ]; then
+    PHP_CHANGED=0
+
     # 启用 fileinfo 扩展
-    if ! grep -q "^extension=fileinfo" "$PHP_INI" 2>/dev/null; then
-        echo "启用 fileinfo 扩展..."
-        echo "extension=fileinfo" >> "$PHP_INI"
+    echo "检查 fileinfo 扩展..."
+    # 检查扩展是否已加载
+    if ! php -m | grep -q "fileinfo"; then
+        echo "通过宝塔 API 安装 fileinfo 扩展..."
+
+        # 如果提供了宝塔面板信息，则调用 API 安装
+        if [ -n "$BT_PANEL_URL" ] && [ -n "$BT_API_KEY" ]; then
+            # 调用宝塔面板 API 安装 fileinfo 扩展
+            echo "正在提交安装任务..."
+            INSTALL_RESULT=$(curl -s -X POST "${BT_PANEL_URL}/files?action=InstallSoft" \
+                -H "Content-Type: application/x-www-form-urlencoded" \
+                -d "name=fileinfo" \
+                -d "version=82" \
+                -d "type=1" \
+                2>/dev/null || echo "")
+
+            if [ -n "$INSTALL_RESULT" ]; then
+                echo "安装任务已提交到宝塔面板队列"
+
+                # 等待安装完成（最多等待 60 秒）
+                echo "等待扩展安装完成..."
+                for i in {1..12}; do
+                    sleep 5
+                    if php -m | grep -q "fileinfo"; then
+                        echo "✓ fileinfo 扩展安装成功"
+                        break
+                    fi
+                    echo "等待中... ($((i*5))秒)"
+                done
+
+                # 最终检查
+                if ! php -m | grep -q "fileinfo"; then
+                    echo "⚠ fileinfo 扩展安装超时或失败，将在 Composer 安装时跳过此要求"
+                fi
+            else
+                echo "⚠ 调用宝塔 API 失败"
+            fi
+        else
+            echo "⚠ 未提供宝塔面板信息，跳过 fileinfo 扩展安装"
+        fi
+    else
+        echo "✓ fileinfo 扩展已启用"
     fi
 
     # 解禁 proc_open 和 putenv 函数
     echo "检查并解禁 PHP 函数..."
+
     if grep -q "disable_functions.*proc_open" "$PHP_INI" 2>/dev/null; then
         echo "解禁 proc_open 函数..."
         sed -i 's/\(disable_functions.*\)proc_open,\?\s*/\1/g' "$PHP_INI"
         sed -i 's/\(disable_functions.*\),\s*proc_open/\1/g' "$PHP_INI"
+        PHP_CHANGED=1
     fi
 
     if grep -q "disable_functions.*putenv" "$PHP_INI" 2>/dev/null; then
         echo "解禁 putenv 函数..."
         sed -i 's/\(disable_functions.*\)putenv,\?\s*/\1/g' "$PHP_INI"
         sed -i 's/\(disable_functions.*\),\s*putenv/\1/g' "$PHP_INI"
+        PHP_CHANGED=1
     fi
 
-    # 重启 PHP-FPM 使配置生效
-    echo "重启 PHP-FPM..."
-    systemctl restart php-fpm-${PHP_VERSION} 2>/dev/null || /etc/init.d/php-fpm-${PHP_VERSION} restart 2>/dev/null || true
-    echo "✓ PHP 配置已优化"
+    # 仅在有实际修改时才重启 PHP-FPM
+    if [ "$PHP_CHANGED" -eq 1 ]; then
+        echo "重启 PHP-FPM..."
+        systemctl restart php-fpm-${PHP_VERSION} 2>/dev/null || /etc/init.d/php-fpm-${PHP_VERSION} restart 2>/dev/null || true
+        # 等待 PHP-FPM 完全重启
+        sleep 3
+        echo "✓ PHP 配置已优化"
+
+        # 验证 fileinfo 扩展是否成功加载
+        if php -m | grep -q "fileinfo"; then
+            echo "✓ fileinfo 扩展已成功加载"
+        else
+            echo "⚠ 警告: fileinfo 扩展加载失败，但继续部署"
+        fi
+    else
+        echo "✓ PHP 函数已解禁，跳过重启"
+    fi
 fi
-# 安装依赖
-COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
+
+# 更新 Composer 到最新版本
+echo "更新 Composer..."
+composer self-update 2>/dev/null || true
+
+# 安装依赖（如果 fileinfo 扩展不可用，则忽略平台要求）
+echo "安装 Composer 依赖..."
+if php -m | grep -q "fileinfo"; then
+    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
+else
+    echo "⚠ fileinfo 扩展未加载，使用 --ignore-platform-req=ext-fileinfo"
+    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --ignore-platform-req=ext-fileinfo
+fi
 php artisan key:generate
 
 # 9. 编译前端资源
-echo "[9/13] 编译前端资源..."
+echo "[9/14] 编译前端资源..."
 # 检查是否存在 package.json
 if [ -f "package.json" ]; then
     # 检查 npm 是否已安装
@@ -207,7 +279,7 @@ else
 fi
 
 # 10. 权限设置
-echo "[10/13] 设置权限..."
+echo "[10/14] 设置权限..."
 mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 rm -f storage/logs/*.log
 touch storage/logs/laravel.log storage/logs/queue-worker.log storage/logs/fetch.log storage/logs/rss.log
@@ -222,7 +294,7 @@ cd public
 cd ..
 
 # 11. 数据库迁移
-echo "[11/13] 数据库迁移..."
+echo "[11/14] 数据库迁移..."
 php artisan migrate --seed
 php artisan config:cache
 php artisan route:cache
@@ -230,7 +302,7 @@ php artisan view:cache
 
 # 12. 设置站点垂直领域（可选）
 if [ -n "$VERTICAL_FIELD" ]; then
-    echo "[12/13] 设置站点垂直领域: $VERTICAL_FIELD"
+    echo "[12/14] 设置站点垂直领域: $VERTICAL_FIELD"
     VERTICAL_FIELD_ESCAPED=$(printf "%s" "$VERTICAL_FIELD" | sed "s/'/''/g")
 
     if UPDATE_RESULT=$(timeout 30 php artisan tinker --no-interaction --execute="DB::table('sites')->update(['vertical_field' => '${VERTICAL_FIELD_ESCAPED}']); echo 'SUCCESS';" 2>&1); then
@@ -245,11 +317,11 @@ if [ -n "$VERTICAL_FIELD" ]; then
         exit 1
     fi
 else
-    echo "[12/13] 跳过垂直领域设置"
+    echo "[12/14] 跳过垂直领域设置"
 fi
 
 # 13. 配置队列Worker
-echo "[13/13] 配置队列Worker..."
+echo "[13/14] 配置队列Worker..."
 SITE_NAME=$(echo "$DOMAIN" | sed 's/\..*//')
 
 # 检查Supervisor是否可用

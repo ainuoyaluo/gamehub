@@ -63,18 +63,49 @@ class SshService
     }
 
     /**
+     * 重建 SSH 连接对象
+     */
+    protected function reconnect(): void
+    {
+        $this->connected = false;
+        $this->ssh = new SSH2($this->server->ip_address, $this->server->ssh_port);
+        $this->ssh->setTimeout(config('deploy.ssh_timeout', 600));
+        $this->ssh->setKeepAlive(30);
+    }
+
+    /**
      * 执行命令
      */
     public function execute(string $command, int $retries = 1): array
     {
         $attempt = 0;
+        $lastError = '';
 
         while ($attempt < $retries) {
+            $attempt++;
+
+            // 尝试连接
             if (! $this->connect()) {
+                $lastError = 'SSH 连接失败';
+
+                // 如果还有重试次数，重建 SSH 对象后重试
+                if ($attempt < $retries) {
+                    Log::warning('SSH 连接失败，尝试重建连接', [
+                        'server' => $this->server->ip_address,
+                        'attempt' => $attempt,
+                        'max_retries' => $retries,
+                    ]);
+
+                    $this->reconnect();
+                    sleep(2);
+                    continue;
+                }
+
+                // 最后一次尝试失败，返回错误
                 return [
                     'success' => false,
                     'output' => '',
-                    'error' => 'SSH 连接失败',
+                    'error' => $lastError,
                 ];
             }
 
@@ -89,18 +120,23 @@ class SshService
                     'exit_status' => $exitStatus,
                 ];
             } catch (\Exception $e) {
-                $attempt++;
+                $lastError = $e->getMessage();
 
-                // 如果是连接错误且还有重试次数，重置连接状态并重试
-                if ($attempt < $retries && str_contains($e->getMessage(), 'Connection closed')) {
-                    Log::warning('SSH 连接断开，尝试重连', [
+                // 如果是连接错误且还有重试次数，重建连接并重试
+                if ($attempt < $retries && (
+                    str_contains($e->getMessage(), 'Connection closed') ||
+                    str_contains($e->getMessage(), 'Error reading') ||
+                    str_contains($e->getMessage(), 'Timeout')
+                )) {
+                    Log::warning('SSH 执行异常，尝试重建连接', [
                         'server' => $this->server->ip_address,
                         'attempt' => $attempt,
                         'max_retries' => $retries,
+                        'error' => $e->getMessage(),
                     ]);
 
-                    $this->connected = false;
-                    sleep(2); // 等待 2 秒后重试
+                    $this->reconnect();
+                    sleep(2);
                     continue;
                 }
 
@@ -113,7 +149,7 @@ class SshService
                 return [
                     'success' => false,
                     'output' => '',
-                    'error' => $e->getMessage(),
+                    'error' => $lastError,
                 ];
             }
         }
@@ -121,7 +157,7 @@ class SshService
         return [
             'success' => false,
             'output' => '',
-            'error' => '达到最大重试次数',
+            'error' => $lastError ?: '达到最大重试次数',
         ];
     }
 
@@ -161,27 +197,6 @@ class SshService
         $result = $this->execute("test -d {$path} && echo 'exists' || echo 'not_exists'");
 
         return $result['success'] && trim($result['output']) === 'exists';
-    }
-
-    /**
-     * 上传文件
-     */
-    public function uploadFile(string $localPath, string $remotePath): bool
-    {
-        try {
-            if (! $this->connect()) {
-                return false;
-            }
-
-            return $this->ssh->put($remotePath, $localPath, SSH2::SOURCE_LOCAL_FILE);
-        } catch (\Exception $e) {
-            Log::error('SSH 文件上传失败', [
-                'server' => $this->server->name,
-                'error' => $e->getMessage(),
-            ]);
-
-            return false;
-        }
     }
 
     /**

@@ -120,6 +120,10 @@ class DeployService
                 $scriptArgs .= ' '.escapeshellarg($project->git_username);
                 $scriptArgs .= ' '.escapeshellarg($project->git_password);
             }
+
+            // 传递宝塔面板信息
+            $scriptArgs .= ' '.escapeshellarg($this->website->server->bt_panel_url ?? '');
+            $scriptArgs .= ' '.escapeshellarg($this->website->server->bt_panel_key ?? '');
         }
 
         // 将脚本写入临时文件并执行
