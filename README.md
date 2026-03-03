@@ -149,29 +149,69 @@ server {
 
 队列 Worker 负责异步执行部署任务，**必须保持运行**。
 
-**使用 Supervisor 管理（推荐）：**
+#### 方法一：宝塔面板 UI 添加（推荐）
 
-创建配置文件 `/etc/supervisor/conf.d/webdeploy-worker.conf`：
+1. 登录宝塔面板 → **软件商店** → 已安装 → 找到 **Supervisor** → 点击**设置**
+2. 点击**添加守护进程**，填写以下内容：
+
+| 字段 | 填写内容 |
+|------|---------|
+| 名称 | `webdeploy-worker` |
+| 运行目录 | `/www/wwwroot/你的域名` |
+| 启动命令 | `php artisan queue:work --sleep=3 --tries=1 --max-time=3600` |
+| 进程数量 | `2` |
+| 运行用户 | `www` |
+
+3. 点击**确定**，Supervisor 会自动生成配置并启动进程
+
+#### 方法二：手动上传配置文件
+
+项目中已提供配置文件 `supervisor/webdeploy-worker.conf`，将其上传至服务器后执行：
+
+```bash
+# 复制到 Supervisor 配置目录
+cp /www/wwwroot/你的域名/supervisor/webdeploy-worker.conf /etc/supervisor/conf.d/
+
+# 重载配置并启动
+supervisorctl reread
+supervisorctl update
+supervisorctl start webdeploy-worker:*
+```
+
+配置文件内容如下，**注意将路径替换为实际项目路径**：
 
 ```ini
 [program:webdeploy-worker]
 process_name=%(program_name)s_%(process_num)02d
-command=php /var/www/webdeploy/artisan queue:work --sleep=3 --tries=1 --max-time=3600
+command=php /www/wwwroot/你的域名/artisan queue:work --sleep=3 --tries=1 --max-time=3600
+directory=/www/wwwroot/你的域名
 autostart=true
 autorestart=true
 stopasgroup=true
 killasgroup=true
-user=www-data
+user=www
 numprocs=2
 redirect_stderr=true
-stdout_logfile=/var/www/webdeploy/storage/logs/worker.log
+stdout_logfile=/www/wwwroot/你的域名/storage/logs/worker.log
+stdout_logfile_maxbytes=10MB
+stdout_logfile_backups=5
 stopwaitsecs=3600
 ```
 
+#### 验证运行状态
+
 ```bash
-supervisorctl reread
-supervisorctl update
-supervisorctl start webdeploy-worker:*
+supervisorctl status
+# 预期输出：
+# webdeploy-worker:webdeploy-worker_00   RUNNING
+# webdeploy-worker:webdeploy-worker_01   RUNNING
+```
+
+#### 更新代码后重启 Worker
+
+```bash
+# 部署新代码后执行，让 Worker 加载最新代码（不会中断正在执行的任务）
+php artisan queue:restart
 ```
 
 ### 十、配置定时任务（可选）
