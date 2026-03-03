@@ -54,4 +54,22 @@ return [
         // 进程超时（秒，0 表示无限制）
         'timeout' => 600,
     ],
+
+    // 服务器环境初始化配置
+    'environment' => [
+        // 环境初始化脚本版本（变更后可触发重新初始化）
+        'bootstrap_version' => 'v4',
+
+        // 环境检查脚本
+        'doctor_script' => 'server-doctor.sh',
+
+        // 环境初始化脚本
+        'bootstrap_script' => 'server-bootstrap.sh',
+
+        // Node.js 主版本
+        'node_major_version' => '20',
+
+        // 默认 PHP 版本（宝塔约定：82 表示 PHP 8.2）
+        'php_version' => '82',
+    ],
 ];

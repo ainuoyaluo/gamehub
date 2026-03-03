@@ -1,5 +1,5 @@
 #!/bin/bash
-# Laravel AI工具站部署脚本
+# Laravel AI工具站部署脚本（环境依赖由 server-bootstrap.sh 前置保障）
 # 用法: ./laravel-aitools-create.sh 域名 分支名 Git仓库地址(HTTPS) [垂直领域] [Git用户名] [Git密码]
 # 示例: ./laravel-aitools-create.sh aitools.example.com master https://git.example.com/repo.git "" username password
 
@@ -77,39 +77,21 @@ echo "=========================================="
 echo "✓ 开始部署..."
 
 # 1. 清理默认文件并准备目录(宝塔 API 已创建网站)
-echo "[1/11] 清理默认文件..."
+echo "[1/10] 清理默认文件..."
 cd "$SITE_PATH"
 rm -f 404.html index.html .htaccess
 timeout 5 chattr -i .user.ini 2>/dev/null || true
 rm -f .user.ini
 
-# 2. 检查并安装 Git
-echo "[2/11] 检查 Git 环境..."
-if ! command -v git &> /dev/null; then
-    echo "Git 未安装,正在自动安装..."
-    # CentOS/Rocky Linux
-    yum install -y git 2>/dev/null || \
-    # Ubuntu/Debian
-    apt-get update && apt-get install -y git 2>/dev/null || \
-    # Alpine Linux
-    apk add --no-cache git 2>/dev/null || true
-
-    # 验证安装
-    if command -v git &> /dev/null; then
-        echo "✓ Git 安装成功: $(git --version)"
-    else
-        echo "✗ Git 安装失败,无法继续部署" >&2
-        exit 1
-    fi
-fi
-
-# 3. 克隆代码到当前目录
-echo "[3/11] 克隆代码到网站根目录 (分支: $BRANCH)..."
+# 2. 克隆代码到当前目录
+echo "[2/10] 克隆代码到网站根目录 (分支: $BRANCH)..."
 git clone -b "$BRANCH" "$GIT_REPO" .
+# 添加到 Git 安全目录，避免所有权警告
+git config --global --add safe.directory "$SITE_PATH"
 echo "✓ 代码已克隆到: $SITE_PATH"
 
-# 4. 配置网站运行目录为 /public
-echo "[4/11] 配置网站运行目录..."
+# 3. 配置网站运行目录为 /public
+echo "[3/10] 配置网站运行目录..."
 NGINX_CONF="/www/server/panel/vhost/nginx/${DOMAIN}.conf"
 if [ -f "$NGINX_CONF" ]; then
     sed -i "s|root $SITE_PATH;|root $SITE_PATH/public;|g" "$NGINX_CONF"
@@ -118,8 +100,8 @@ else
     echo "⚠ 警告: Nginx配置文件不存在: $NGINX_CONF" >&2
 fi
 
-# 5. 配置Laravel伪静态
-echo "[5/11] 配置伪静态..."
+# 4. 配置Laravel伪静态
+echo "[4/10] 配置伪静态..."
 REWRITE_CONF="/www/server/panel/vhost/rewrite/${DOMAIN}.conf"
 cat > "$REWRITE_CONF" <<'EOF'
 location / {
@@ -127,67 +109,31 @@ location / {
 }
 EOF
 
-# 6. 重载Nginx
-echo "[6/11] 重载Nginx..."
+# 5. 重载Nginx
+echo "[5/10] 重载Nginx..."
 nginx -t && nginx -s reload
 
-# 7. 配置环境
-echo "[7/11] 配置环境..."
+# 6. 配置环境
+echo "[6/10] 配置环境..."
 cp .env.example .env
 # 配置数据库连接(使用域名作为数据库名、用户名和密码)
 sed -i "s/DB_DATABASE=.*/DB_DATABASE=$DOMAIN/" .env
 sed -i "s/DB_USERNAME=.*/DB_USERNAME=$DOMAIN/" .env
 sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=$DOMAIN/" .env
 
-# 8. 安装后端依赖
-echo "[8/11] 安装后端依赖..."
-# 检查并启用 fileinfo 扩展,解禁必要的 PHP 函数
-PHP_VERSION="82"  # PHP 8.2
-PHP_INI="/www/server/php/${PHP_VERSION}/etc/php.ini"
-if [ -f "$PHP_INI" ]; then
-    PHP_CHANGED=0
-
-    # 启用 fileinfo 扩展
-    if ! grep -q "^extension=fileinfo" "$PHP_INI" 2>/dev/null; then
-        echo "启用 fileinfo 扩展..."
-        echo "extension=fileinfo" >> "$PHP_INI"
-        PHP_CHANGED=1
-    fi
-
-    # 解禁 proc_open 和 putenv 函数
-    echo "检查并解禁 PHP 函数..."
-
-    if grep -q "disable_functions.*proc_open" "$PHP_INI" 2>/dev/null; then
-        echo "解禁 proc_open 函数..."
-        sed -i 's/\(disable_functions.*\)proc_open,\?\s*/\1/g' "$PHP_INI"
-        sed -i 's/\(disable_functions.*\),\s*proc_open/\1/g' "$PHP_INI"
-        PHP_CHANGED=1
-    fi
-
-    if grep -q "disable_functions.*putenv" "$PHP_INI" 2>/dev/null; then
-        echo "解禁 putenv 函数..."
-        sed -i 's/\(disable_functions.*\)putenv,\?\s*/\1/g' "$PHP_INI"
-        sed -i 's/\(disable_functions.*\),\s*putenv/\1/g' "$PHP_INI"
-        PHP_CHANGED=1
-    fi
-
-    # 仅在有实际修改时才重启 PHP-FPM
-    if [ "$PHP_CHANGED" -eq 1 ]; then
-        echo "重启 PHP-FPM..."
-        systemctl restart php-fpm-${PHP_VERSION} 2>/dev/null || /etc/init.d/php-fpm-${PHP_VERSION} restart 2>/dev/null || true
-        echo "✓ PHP 配置已优化"
-    else
-        echo "✓ PHP 函数已解禁，跳过重启"
-    fi
+# 7. 安装后端依赖
+echo "[7/10] 安装后端依赖..."
+# 安装依赖（如果 fileinfo 扩展不可用，则忽略平台要求）
+if php -m | grep -q "fileinfo"; then
+    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
+else
+    echo "⚠ fileinfo 扩展未加载，使用 --ignore-platform-req=ext-fileinfo"
+    COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction --ignore-platform-req=ext-fileinfo
 fi
-# 更新 Composer 到最新版本
-composer self-update 2>/dev/null || true
-# 安装依赖
-COMPOSER_ALLOW_SUPERUSER=1 composer install --no-dev --optimize-autoloader --no-interaction
 php artisan key:generate
 
-# 9. 安装前端依赖并编译
-echo "[9/11] 编译前端资源..."
+# 8. 安装前端依赖并编译
+echo "[8/10] 编译前端资源..."
 # 检查是否存在 package.json
 if [ -f "package.json" ]; then
     # 检查 npm 是否已安装
@@ -218,8 +164,8 @@ else
     echo "⚠ 未找到 package.json,跳过前端编译"
 fi
 
-# 10. 权限设置
-echo "[10/11] 设置权限..."
+# 9. 权限设置
+echo "[9/10] 设置权限..."
 mkdir -p storage/logs storage/framework/cache storage/framework/sessions storage/framework/views
 rm -f storage/logs/*.log
 touch storage/logs/laravel.log
@@ -230,8 +176,8 @@ chmod 777 storage/logs
 chmod 666 storage/logs/*.log
 chmod -R 775 bootstrap/cache
 
-# 11. 数据库迁移、填充和缓存优化
-echo "[11/11] 数据库迁移、填充和缓存优化..."
+# 10. 数据库迁移、填充和缓存优化
+echo "[10/10] 数据库迁移、填充和缓存优化..."
 php artisan migrate --seed
 php artisan config:cache
 php artisan route:cache

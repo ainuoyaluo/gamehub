@@ -10,6 +10,7 @@ class DeployService
 {
     protected SshService $sshService;
     protected BaoTaService $baoTaService;
+    protected ServerEnvironmentService $serverEnvironmentService;
 
     public function __construct(protected Website $website)
     {
@@ -17,6 +18,10 @@ class DeployService
         $this->baoTaService = new BaoTaService(
             $website->server->bt_panel_url,
             $website->server->bt_panel_key
+        );
+        $this->serverEnvironmentService = new ServerEnvironmentService(
+            $website->server,
+            $this->sshService
         );
     }
 
@@ -38,31 +43,6 @@ class DeployService
         }
 
         return $projectType;
-    }
-
-    /**
-     * 获取部署脚本模板路径
-     */
-    protected function getScriptTemplatePath(string $action): string
-    {
-        $projectType = $this->getProjectType();
-
-        // 根据项目类型和操作类型获取脚本模板
-        $templateName = match ($projectType) {
-            'laravel', 'laravel-news' => "laravel-{$action}.sh",
-            'thinkphp' => "thinkphp-{$action}.sh",
-            'wordpress' => "wordpress-{$action}.sh",
-            'static' => "static-{$action}.sh",
-            default => throw new \RuntimeException("不支持的项目类型: {$projectType}"),
-        };
-
-        $templatePath = storage_path("deploy-templates/{$templateName}");
-
-        if (! file_exists($templatePath)) {
-            throw new \RuntimeException("部署脚本模板不存在: {$templatePath}");
-        }
-
-        return $templatePath;
     }
 
     /**
@@ -115,13 +95,16 @@ class DeployService
             // 始终传递 vertical_field (即使为空),保证参数位置固定
             $scriptArgs .= ' '.escapeshellarg($this->website->vertical_field ?? '');
 
-            // 传递 Git 认证信息
+            // 始终传递 Git 认证信息（无认证时传空字符串，保证 $5/$6 参数位置固定）
             if ($project->git_auth_type === 'password' && $project->git_username && $project->git_password) {
                 $scriptArgs .= ' '.escapeshellarg($project->git_username);
                 $scriptArgs .= ' '.escapeshellarg($project->git_password);
+            } else {
+                $scriptArgs .= ' '.escapeshellarg('');
+                $scriptArgs .= ' '.escapeshellarg('');
             }
 
-            // 传递宝塔面板信息
+            // 传递宝塔面板信息（始终在 $7/$8 位置）
             $scriptArgs .= ' '.escapeshellarg($this->website->server->bt_panel_url ?? '');
             $scriptArgs .= ' '.escapeshellarg($this->website->server->bt_panel_key ?? '');
         }
@@ -146,28 +129,13 @@ class DeployService
     }
 
     /**
-     * 配置数据库连接
+     * 检查并初始化服务器环境
      */
-    protected function configureDatabaseConnection(Deployment $deployment, array $databaseInfo): void
+    protected function ensureServerEnvironmentReady(Deployment $deployment): void
     {
-        $this->appendLog($deployment, '配置数据库连接...');
-
-        $envPath = "/www/wwwroot/{$this->website->domain}/larahub/.env";
-
-        $commands = [
-            "sed -i 's/DB_DATABASE=.*/DB_DATABASE={$databaseInfo['name']}/' {$envPath}",
-            "sed -i 's/DB_USERNAME=.*/DB_USERNAME={$databaseInfo['username']}/' {$envPath}",
-            "sed -i 's/DB_PASSWORD=.*/DB_PASSWORD={$databaseInfo['password']}/' {$envPath}",
-        ];
-
-        foreach ($commands as $cmd) {
-            $result = $this->sshService->execute($cmd);
-            if (! $result['success']) {
-                throw new \RuntimeException("配置数据库失败: {$result['error']}");
-            }
-        }
-
-        $this->appendLog($deployment, '✓ 数据库配置完成');
+        $this->serverEnvironmentService->ensureReady(function (string $message) use ($deployment): void {
+            $this->appendLog($deployment, $message);
+        });
     }
 
     /**
@@ -200,8 +168,12 @@ class DeployService
             $this->appendLog($deployment, "项目: {$this->website->project->name}");
             $this->appendLog($deployment, "项目类型: {$projectTypeName} ({$projectType})");
 
-            // 0. 检查宝塔面板中是否已存在该网站
-            $this->appendLog($deployment, '[0/3] 检查并清理已存在的资源...');
+            // 0. 检查并初始化服务器环境
+            $this->appendLog($deployment, '[0/4] 检查服务器环境...');
+            $this->ensureServerEnvironmentReady($deployment);
+
+            // 1. 检查宝塔面板中是否已存在该网站
+            $this->appendLog($deployment, '[1/4] 检查并清理已存在的资源...');
 
             try {
                 $existingSite = $this->baoTaService->getWebsiteByDomain($this->website->domain);
@@ -226,8 +198,8 @@ class DeployService
                 $this->appendLog($deployment, "⚠ 检查宝塔网站记录时出错: {$e->getMessage()}");
             }
 
-            // 1. 通过宝塔 API 创建网站和数据库
-            $this->appendLog($deployment, '[1/3] 调用宝塔 API 创建网站和数据库...');
+            // 2. 通过宝塔 API 创建网站和数据库
+            $this->appendLog($deployment, '[2/4] 调用宝塔 API 创建网站和数据库...');
 
             $baoTaResult = $this->baoTaService->createWebsite(
                 domain: $this->website->domain,
@@ -249,8 +221,8 @@ class DeployService
                 $this->appendLog($deployment, "✓ 数据库创建成功: {$baoTaResult['database']['name']}");
             }
 
-            // 2. 等待网站目录创建（可选,失败不中断）
-            $this->appendLog($deployment, '[2/3] 等待网站目录创建...');
+            // 3. 等待网站目录创建（可选,失败不中断）
+            $this->appendLog($deployment, '[3/4] 等待网站目录创建...');
             try {
                 $this->waitForDirectory($deployment, "/www/wwwroot/{$this->website->domain}", 30);
             } catch (\Exception $e) {
@@ -259,8 +231,8 @@ class DeployService
                 $this->appendLog($deployment, "宝塔 API 已返回成功,继续执行部署脚本...");
             }
 
-            // 3. 执行部署脚本
-            $this->appendLog($deployment, '[3/3] 执行部署脚本...');
+            // 4. 执行部署脚本
+            $this->appendLog($deployment, '[4/4] 执行部署脚本...');
             $result = $this->executeDeployScript('create', $deployment);
 
             if ($result['success']) {
@@ -364,7 +336,12 @@ class DeployService
             $this->appendLog($deployment, "项目: {$this->website->project->name}");
             $this->appendLog($deployment, "项目类型: {$projectTypeName} ({$projectType})");
 
+            // 0. 检查并初始化服务器环境
+            $this->appendLog($deployment, '[0/1] 检查服务器环境...');
+            $this->ensureServerEnvironmentReady($deployment);
+
             // 执行更新脚本
+            $this->appendLog($deployment, '[1/1] 执行更新脚本...');
             $result = $this->executeDeployScript('update', $deployment);
 
             if ($result['success']) {
