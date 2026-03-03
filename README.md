@@ -1,66 +1,287 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# WebDeploy - Web 部署管理系统
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+基于 Laravel 11 + Livewire 3 构建的可视化 Web 部署管理平台，通过 SSH 远程管理服务器、配置项目并一键部署网站。
 
-## About Laravel
+## 功能特性
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- **服务器管理** — 添加和管理多台服务器，支持 SSH 密码认证
+- **项目配置** — 管理 Git 仓库、部署脚本、环境变量等项目配置
+- **一键部署** — 通过队列异步执行创建、更新、删除三类部署操作
+- **实时日志** — 部署过程实时记录，可查看完整操作日志
+- **多项目类型** — 支持 Laravel、ThinkPHP、WordPress、静态网站等
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## 技术栈
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+| 组件 | 版本 |
+|------|------|
+| PHP | 8.2+ |
+| Laravel | 11.x |
+| Livewire + Volt | 3.x / 1.x |
+| Tailwind CSS | 3.x |
+| Alpine.js | 3.x |
+| phpseclib (SSH) | 3.0 |
+| 数据库 | SQLite / MySQL |
 
-## Learning Laravel
+---
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## 生产环境部署指南
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+### 一、服务器环境要求
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+- PHP 8.2+ 及以下扩展：`pdo`、`mbstring`、`openssl`、`fileinfo`、`curl`、`zip`
+- Composer 2.x
+- Node.js 18+ & npm
+- Nginx / Apache
+- SQLite 或 MySQL 5.7+
 
-## Laravel Sponsors
+### 二、获取代码
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+```bash
+git clone <仓库地址> /var/www/webdeploy
+cd /var/www/webdeploy
+```
 
-### Premium Partners
+### 三、安装依赖
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+```bash
+# 安装 PHP 依赖（生产模式，跳过开发包）
+composer install --no-dev --optimize-autoloader --no-interaction
 
-## Contributing
+# 安装前端依赖并构建
+npm install
+npm run build
+```
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+### 四、配置环境变量
 
-## Code of Conduct
+```bash
+# 复制环境配置文件
+cp .env.example .env
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+# 生成应用密钥
+php artisan key:generate
+```
 
-## Security Vulnerabilities
+然后编辑 `.env` 文件，修改以下关键配置：
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+```env
+APP_NAME="WebDeploy"
+APP_ENV=production
+APP_DEBUG=false
+APP_URL=https://your-domain.com
+
+# 时区（推荐设置为服务器时区）
+APP_TIMEZONE=Asia/Shanghai
+
+# 数据库（生产推荐 MySQL）
+DB_CONNECTION=mysql
+DB_HOST=127.0.0.1
+DB_PORT=3306
+DB_DATABASE=webdeploy
+DB_USERNAME=webdeploy_user
+DB_PASSWORD=your_strong_password
+
+# 队列（必须使用 database 或 redis，不能用 sync）
+QUEUE_CONNECTION=database
+
+# 日志
+LOG_CHANNEL=daily
+LOG_LEVEL=warning
+```
+
+### 五、初始化数据库
+
+```bash
+# 运行数据库迁移
+php artisan migrate --force
+
+# （可选）创建管理员账号
+php artisan tinker
+# >>> \App\Models\User::create(['name' => '管理员', 'email' => 'admin@example.com', 'password' => bcrypt('your_password')]);
+```
+
+### 六、配置缓存（生产优化）
+
+```bash
+php artisan config:cache
+php artisan route:cache
+php artisan view:cache
+php artisan event:cache
+```
+
+### 七、设置文件权限
+
+```bash
+chown -R www-data:www-data /var/www/webdeploy
+chmod -R 755 /var/www/webdeploy
+chmod -R 775 /var/www/webdeploy/storage
+chmod -R 775 /var/www/webdeploy/bootstrap/cache
+```
+
+### 八、配置 Nginx
+
+```nginx
+server {
+    listen 80;
+    server_name your-domain.com;
+    root /var/www/webdeploy/public;
+
+    index index.php;
+    charset utf-8;
+
+    location / {
+        try_files $uri $uri/ /index.php?$query_string;
+    }
+
+    location ~ \.php$ {
+        fastcgi_pass unix:/var/run/php/php8.2-fpm.sock;
+        fastcgi_param SCRIPT_FILENAME $realpath_root$fastcgi_script_name;
+        include fastcgi_params;
+    }
+
+    location ~ /\.ht {
+        deny all;
+    }
+}
+```
+
+### 九、配置队列 Worker
+
+队列 Worker 负责异步执行部署任务，**必须保持运行**。
+
+**使用 Supervisor 管理（推荐）：**
+
+创建配置文件 `/etc/supervisor/conf.d/webdeploy-worker.conf`：
+
+```ini
+[program:webdeploy-worker]
+process_name=%(program_name)s_%(process_num)02d
+command=php /var/www/webdeploy/artisan queue:work --sleep=3 --tries=1 --max-time=3600
+autostart=true
+autorestart=true
+stopasgroup=true
+killasgroup=true
+user=www-data
+numprocs=2
+redirect_stderr=true
+stdout_logfile=/var/www/webdeploy/storage/logs/worker.log
+stopwaitsecs=3600
+```
+
+```bash
+supervisorctl reread
+supervisorctl update
+supervisorctl start webdeploy-worker:*
+```
+
+### 十、配置定时任务（可选）
+
+```bash
+# 编辑 crontab
+crontab -e -u www-data
+
+# 添加以下行
+* * * * * cd /var/www/webdeploy && php artisan schedule:run >> /dev/null 2>&1
+```
+
+---
+
+## 使用说明
+
+### 1. 添加服务器
+
+进入 **服务器管理** → 新增服务器，填写：
+- 服务器名称（便于识别）
+- IP 地址 / 主机名
+- SSH 端口（默认 22）
+- SSH 用户名（通常为 `root`）
+- SSH 密码
+- 宝塔面板地址和 API Key（如有）
+
+> 添加后可点击「环境检测」验证服务器环境，点击「初始化环境」自动安装部署所需依赖。
+
+### 2. 配置项目
+
+进入 **项目管理** → 新增项目，填写：
+- 项目名称和类型（Laravel / WordPress / 静态等）
+- Git 仓库地址和认证方式（SSH 密钥 / HTTPS 用户名密码）
+- 默认部署分支
+- 部署脚本（创建/更新/删除）
+
+### 3. 创建网站并部署
+
+进入 **网站管理** → 新增网站：
+- 选择目标服务器和项目
+- 填写域名
+- 点击「部署」执行首次创建
+
+### 4. 查看部署日志
+
+在网站列表或部署记录中可查看每次部署的完整日志输出，便于排查问题。
+
+---
+
+## 远程服务器要求
+
+被管理的目标服务器需满足：
+
+- 已安装宝塔面板（推荐）或手动配置 Nginx/PHP 环境
+- 部署脚本存放于 `/root/deploy-scripts/`（路径可在 `config/deploy.php` 修改）
+- SSH 端口开放，允许本系统服务器连接
+
+---
+
+## 配置说明
+
+主要配置项位于 `config/deploy.php`：
+
+| 配置项 | 默认值 | 说明 |
+|--------|--------|------|
+| `ssh_timeout` | 90 | SSH 连接超时（秒） |
+| `deploy_scripts_path` | `/root/deploy-scripts` | 远程脚本目录 |
+| `log_retention_days` | 90 | 部署日志保留天数 |
+| `environment.php_version` | `82` | 目标服务器 PHP 版本 |
+| `environment.node_major_version` | `20` | 目标服务器 Node.js 版本 |
+| `process.timeout` | 600 | 部署进程最大超时（秒） |
+
+---
+
+## 常见问题
+
+**Q: 部署任务一直处于 `pending` 状态？**
+A: 队列 Worker 未运行。检查 Supervisor 状态或手动运行 `php artisan queue:work`。
+
+**Q: SSH 连接失败？**
+A: 检查服务器 IP、端口、用户名密码是否正确；确认防火墙允许 SSH 连接。
+
+**Q: 部署失败，提示 `proc_open() has been disabled`？**
+A: 宝塔面板禁用了该函数，需在 PHP 配置中从 `disable_functions` 中移除 `proc_open` 和 `putenv`。
+
+**Q: 前端样式丢失？**
+A: 运行 `npm run build` 重新编译前端资源；确认 Nginx 正确指向 `public/` 目录。
+
+---
+
+## 开发环境快速启动
+
+```bash
+# 安装依赖
+composer install
+npm install
+
+# 配置环境
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+
+# 启动服务（同时启动 PHP 服务器、前端和队列）
+php artisan serve &
+npm run dev &
+php artisan queue:listen --tries=1
+```
+
+---
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+MIT
