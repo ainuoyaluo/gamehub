@@ -50,6 +50,9 @@ composer install --no-dev --optimize-autoloader --no-interaction
 # 安装前端依赖并构建
 npm install
 npm run build
+
+# 发布 Livewire 静态资源（重要：缺少此步骤会导致登录页面无法正常提交）
+php artisan livewire:publish --assets
 ```
 
 ### 四、配置环境变量
@@ -299,6 +302,104 @@ A: 宝塔面板禁用了该函数，需在 PHP 配置中从 `disable_functions` 
 
 **Q: 前端样式丢失？**
 A: 运行 `npm run build` 重新编译前端资源；确认 Nginx 正确指向 `public/` 目录。
+
+**Q: 登录后一直转圈，回到登录页，浏览器控制台报 `/livewire/livewire.js 404`？**
+A: Livewire 静态资源未发布。执行 `php artisan livewire:publish --assets`，然后清除缓存 `php artisan optimize:clear`。同时确认 `SESSION_DRIVER` 对应的数据库表已迁移（`php artisan migrate --force`）。
+
+**Q: 登录表单以 GET 方式提交（URL 中出现 `?email=...&password=...`）？**
+A: 这是 `livewire.js` 未加载的表现，Livewire 的 JavaScript 拦截表单提交失败，导致浏览器退回原生 GET 提交。解决方法同上：发布 Livewire 静态资源。
+
+**Q: 部署报错 `Class "Redis" not found`？**
+
+A: 安装了 Redis 服务器不等于安装了 PHP Redis 扩展，两者是独立的。需要在宝塔面板安装 PHP Redis 扩展：`软件商店` → `PHP 8.x` → `管理` → `扩展` → 找到 **redis** → 安装。
+
+同时注意 `.env` 中 `REDIS_CLIENT` 只有两个有效值：
+- `REDIS_CLIENT=phpredis` — 使用 PHP 扩展（需宝塔安装扩展，性能更好，**生产推荐**）
+- `REDIS_CLIENT=predis` — 使用纯 PHP 包（需 `composer require predis/predis`，无需扩展）
+
+`REDIS_CLIENT=redis` 是无效值，会导致报错。
+
+---
+
+**Q: 修改了 `.env` 配置后问题依然存在？**
+
+A: 生产环境如果之前执行过 `php artisan config:cache`，修改 `.env` 不会立即生效，必须在**生产服务器**上重新清除缓存：
+
+```bash
+php artisan config:clear
+php artisan cache:clear
+```
+
+注意：本地运行的 `config:clear` 只对本地生效，不影响生产服务器。
+
+---
+
+**Q: Supervisor 显示 `spawn error` 或 `Exited too quickly`？**
+
+A: 通常是 Supervisor 无法找到 `php` 命令（Supervisor 的 PATH 与系统登录 Shell 不同）。必须在配置中使用 PHP 的**绝对路径**：
+
+```ini
+# ❌ 错误：Supervisor 可能找不到 php
+command=php /www/wwwroot/your-domain/artisan queue:work
+
+# ✅ 正确：使用绝对路径
+command=/www/server/php/82/bin/php /www/wwwroot/your-domain/artisan queue:work --sleep=3 --tries=1 --max-time=3600
+```
+
+宝塔面板 PHP 路径规律：`/www/server/php/{版本号}/bin/php`，如 PHP 8.2 为 `/www/server/php/82/bin/php`。
+
+查看错误详情：`tail -50 /www/wwwroot/your-domain/storage/logs/worker.log`
+
+---
+
+**Q: Supervisor worker 启动后报错 `Call to undefined function pcntl_signal()`？**
+
+A: 宝塔面板默认在 `disable_functions` 中禁用了 `pcntl_*` 系列函数，而 Laravel `queue:work` 需要用它处理信号（优雅停止）。
+
+**方法一：宝塔面板操作（推荐）**
+
+`软件商店` → `PHP 8.2` → `管理` → `禁用函数` → 删除所有 `pcntl_` 开头的函数 → 保存
+
+**方法二：命令行操作**
+
+```bash
+# 从 disable_functions 中移除所有 pcntl_* 函数
+sed -i 's/,pcntl_alarm,pcntl_fork,pcntl_waitpid,pcntl_wait,pcntl_wifexited,pcntl_wifstopped,pcntl_wifsignaled,pcntl_wifcontinued,pcntl_wexitstatus,pcntl_wtermsig,pcntl_wstopsig,pcntl_signal,pcntl_signal_get_handler,pcntl_signal_dispatch,pcntl_get_last_error,pcntl_strerror,pcntl_sigprocmask,pcntl_sigwaitinfo,pcntl_sigtimedwait,pcntl_exec,pcntl_getpriority,pcntl_setpriority,pcntl_async_signals,pcntl_unshare//g' /www/server/php/82/etc/php.ini
+
+# 重启 PHP-FPM
+/etc/init.d/php-fpm-82 restart
+
+# 重启 worker
+supervisorctl restart webdeploy-worker:*
+```
+
+---
+
+**Q: 点击按钮报错 `open_basedir restriction in effect`，提示无法访问 `vendor/autoload.php`？**
+
+A: 宝塔面板的 PHP `open_basedir` 限制了访问范围，仅允许访问 `public/` 子目录，导致 Laravel 无法读取 `vendor/`、`storage/` 等目录。分两步排查：
+
+1. **宝塔面板关闭防跨站攻击**：网站设置 → **网站目录** → 关闭**防跨站攻击(open_basedir)**开关
+
+2. **清除 Nginx 配置中的残留设置**：即使关闭了开关，配置文件中可能仍有旧的限制。进入网站设置 → **配置文件**，搜索 `open_basedir`，找到以下内容并删除或修改：
+
+   ```nginx
+   # 删除这行，或将路径从 public/ 改为项目根目录
+   fastcgi_param PHP_VALUE "open_basedir=/www/wwwroot/你的域名/public/:/tmp/:/proc/";
+
+   # 改为（去掉 public/）
+   fastcgi_param PHP_VALUE "open_basedir=/www/wwwroot/你的域名/:/tmp/:/proc/";
+   ```
+
+   修改后重载 Nginx。
+
+**宝塔面板网站目录的正确配置：**
+
+| 设置项 | 正确值 | 说明 |
+|--------|--------|------|
+| 网站目录 | `/www/wwwroot/你的域名` | 项目根目录 |
+| 运行目录 | `/public` | Laravel 入口目录 |
+| 防跨站攻击(open_basedir) | 关闭 | 或手动清除 Nginx 配置中的残留限制 |
 
 ---
 
