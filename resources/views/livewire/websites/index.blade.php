@@ -26,7 +26,7 @@
                     <select wire:model.live="filterStatus" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
                         <option value="">所有状态</option>
                         <option value="running">运行中</option>
-                        <option value="running">已暂停</option>
+                        <option value="stopped">已暂停</option>
                         <option value="deleted">已删除</option>
                     </select>
                     <select wire:model.live="filterServer" class="rounded-md border-gray-300 shadow-sm text-sm w-52">
