@@ -12,30 +12,77 @@ class DeploymentsIndex extends Component
     use WithPagination;
 
     public Website $website;
+    public string $domain;
+    public int $websiteCount = 0;
+    public int $serverCount = 0;
+    public int $projectCount = 0;
     public $filterType = '';
     public $filterStatus = '';
+    public $filterServer = '';
 
     public function mount(Website $website)
     {
         $this->website = $website->load(['server', 'project']);
+        $this->domain = $website->domain;
+
+        $domainWebsites = Website::query()
+            ->where('domain', $this->domain)
+            ->get(['id', 'server_id', 'project_id']);
+
+        $this->websiteCount = $domainWebsites->count();
+        $this->serverCount = $domainWebsites->pluck('server_id')->filter()->unique()->count();
+        $this->projectCount = $domainWebsites->pluck('project_id')->filter()->unique()->count();
     }
 
     public function render()
     {
         $deployments = Deployment::query()
-            ->where('website_id', $this->website->id)
-            ->with('user')
-            ->when($this->filterType, function($query) {
+            ->whereHas('website', function ($query) {
+                $query->where('domain', $this->domain);
+            })
+            ->with(['user', 'website.server', 'website.project'])
+            ->when($this->filterType, function ($query) {
                 $query->where('type', $this->filterType);
             })
-            ->when($this->filterStatus, function($query) {
+            ->when($this->filterStatus, function ($query) {
                 $query->where('status', $this->filterStatus);
+            })
+            ->when($this->filterServer, function ($query) {
+                $query->whereHas('website', function ($websiteQuery) {
+                    $websiteQuery->where('server_id', $this->filterServer);
+                });
             })
             ->latest()
             ->paginate(15);
 
+        $servers = Website::query()
+            ->where('domain', $this->domain)
+            ->with('server:id,name,ip_address')
+            ->get()
+            ->pluck('server')
+            ->filter()
+            ->unique('id')
+            ->sortBy('name')
+            ->values();
+
         return view('livewire.websites.deployments-index', [
             'deployments' => $deployments,
+            'servers' => $servers,
         ])->layout('layouts.app');
+    }
+
+    public function updatingFilterType(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterServer(): void
+    {
+        $this->resetPage();
     }
 }

@@ -62,45 +62,64 @@
                                    class="text-blue-600 hover:text-blue-900 hover:underline">
                                     {{ $website->domain }}
                                 </a>
+                                <div class="text-xs text-gray-400 mt-1">
+                                    {{ $website->domain_total_records }} 条部署记录
+                                </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <x-server-tooltip
-                                    :server="$website->server"
-                                    triggerClass="font-medium text-blue-600 cursor-pointer hover:text-blue-900 transition-colors"
-                                />
+                                @if($website->domain_server_count > 1)
+                                    <div class="text-sm text-gray-900">{{ $website->domain_server_count }} 台服务器</div>
+                                    <div class="text-xs text-gray-400 mt-1">含 {{ $website->server?->ip_address ?? '-' }} 等</div>
+                                @else
+                                    @if($website->server)
+                                        <x-server-tooltip
+                                            :server="$website->server"
+                                            triggerClass="font-medium text-blue-600 cursor-pointer hover:text-blue-900 transition-colors"
+                                        />
+                                    @else
+                                        <span class="text-sm text-gray-500">-</span>
+                                    @endif
+                                @endif
                             </td>
-                            <td class="px-6 py-4 whitespace-nowrap">{{ $website->project->name }}</td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if($website->domain_project_count > 1)
+                                    <div class="text-sm text-gray-900">{{ $website->domain_project_count }} 个项目</div>
+                                    <div class="text-xs text-gray-400 mt-1">含 {{ $website->project?->name ?? '-' }} 等</div>
+                                @else
+                                    {{ $website->project?->name ?? '-' }}
+                                @endif
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
-                                        @if($website->status === 'running') bg-green-100 text-green-800
-                                        @elseif($website->status === 'stopped') bg-yellow-100 text-yellow-800
-                                        @elseif($website->status === 'deleted') bg-rose-100 text-rose-800
+                                        @if($website->domain_display_status === 'running') bg-green-100 text-green-800
+                                        @elseif($website->domain_display_status === 'stopped') bg-yellow-100 text-yellow-800
+                                        @elseif($website->domain_display_status === 'deleted') bg-rose-100 text-rose-800
                                         @else bg-gray-100 text-gray-800
                                         @endif">
-                                        @if($website->status === 'running')
+                                        @if($website->domain_display_status === 'running')
                                             运行中
-                                        @elseif($website->status === 'stopped')
+                                        @elseif($website->domain_display_status === 'stopped')
                                             已停止
-                                        @elseif($website->status === 'deleted')
+                                        @elseif($website->domain_display_status === 'deleted')
                                             已删除
                                         @else
-                                            {{ $website->status }}
+                                            {{ $website->domain_display_status }}
                                         @endif
                                     </span>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm">
-                                @if($website->latestDeployment)
-                                    <a href="{{ route('deployments.show', $website->latestDeployment->id) }}"
+                                @if($website->domain_latest_deployment)
+                                    <a href="{{ route('deployments.show', $website->domain_latest_deployment->id) }}"
                                        class="flex flex-col text-blue-600 hover:text-blue-900 hover:underline">
-                                        <span class="text-xs">{{ $website->latestDeployment->created_at->diffForHumans() }}</span>
-                                        <span class="text-xs text-gray-400">{{ $website->latestDeployment->created_at->format('Y-m-d H:i') }}</span>
+                                        <span class="text-xs">{{ $website->domain_latest_deployment->created_at->diffForHumans() }}</span>
+                                        <span class="text-xs text-gray-400">{{ $website->domain_latest_deployment->created_at->format('Y-m-d H:i') }}</span>
                                     </a>
                                 @else
                                     <span class="text-xs text-gray-400">暂无部署</span>
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                @if($website->status !== 'deleted')
+                                @if($website->domain_display_status !== 'deleted')
                                     <button wire:click="deploy({{ $website->id }})" class="text-blue-600 hover:text-blue-900 mr-2">更新</button>
                                     <a href="{{ route('websites.deployments', $website->id) }}" class="text-indigo-600 hover:text-indigo-900 mr-2">日志</a>
                                     <button wire:click="delete({{ $website->id }})" wire:confirm="确定要删除吗?" class="text-red-600 hover:text-red-900">删除
@@ -136,7 +155,7 @@
                             <option value="50">50</option>
                             <option value="100">100</option>
                         </select>
-                        <span class="text-sm text-gray-700">共 {{ $websites->total() }} 条记录</span>
+                        <span class="text-sm text-gray-700">共 {{ $websites->total() }} 个域名</span>
                     </div>
 
                     <div>

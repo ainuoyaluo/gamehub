@@ -21,9 +21,10 @@
                                 </div>
                                 <div class="flex-1 min-w-0">
                                     <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">域名</p>
-                                    <p class="text-base font-semibold text-gray-900 truncate" title="{{ $website->domain }}">
-                                        {{ $website->domain }}
+                                    <p class="text-base font-semibold text-gray-900 truncate" title="{{ $domain }}">
+                                        {{ $domain }}
                                     </p>
+                                    <p class="text-xs text-gray-500 mt-1">共 {{ $websiteCount }} 个网站记录</p>
                                 </div>
                             </div>
                             <div class="flex items-start space-x-3">
@@ -33,9 +34,9 @@
                                     </svg>
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">所属项目</p>
-                                    <p class="text-base font-semibold text-gray-900 truncate" title="{{ $website->project->name }}">
-                                        {{ $website->project->name }}
+                                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">涉及项目</p>
+                                    <p class="text-base font-semibold text-gray-900 truncate">
+                                        {{ $projectCount }} 个项目
                                     </p>
                                 </div>
                             </div>
@@ -46,9 +47,9 @@
                                     </svg>
                                 </div>
                                 <div class="flex-1 min-w-0">
-                                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">服务器</p>
-                                    <p class="text-base font-semibold text-gray-900 truncate" title="{{ $website->server->ip_address }}">
-                                        {{ $website->server->ip_address }}
+                                    <p class="text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">涉及服务器</p>
+                                    <p class="text-base font-semibold text-gray-900 truncate">
+                                        {{ $serverCount }} 台服务器
                                     </p>
                                 </div>
                             </div>
@@ -56,7 +57,7 @@
                     </div>
                 </div>
 
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <select wire:model.live="filterType" class="rounded-md border-gray-300 shadow-sm">
                         <option value="">所有操作类型</option>
                         <option value="create">创建</option>
@@ -69,6 +70,12 @@
                         <option value="running">运行中</option>
                         <option value="success">成功</option>
                         <option value="failed">失败</option>
+                    </select>
+                    <select wire:model.live="filterServer" class="rounded-md border-gray-300 shadow-sm">
+                        <option value="">所有服务器</option>
+                        @foreach($servers as $server)
+                            <option value="{{ $server->id }}">{{ $server->name }} ({{ $server->ip_address }})</option>
+                        @endforeach
                     </select>
                 </div>
 
@@ -93,7 +100,12 @@
                                 <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                                     {{ $deployment->type === 'create' ? '创建' : ($deployment->type === 'update' ? '更新' : '删除') }}
                                 </td>
-                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">{{ $website->server->name }}</td>
+                                <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
+                                    {{ $deployment->website?->server?->name ?? '-' }}
+                                    @if($deployment->website?->server?->ip_address)
+                                        <div class="text-xs text-gray-400 mt-1">{{ $deployment->website->server->ip_address }}</div>
+                                    @endif
+                                </td>
                                 <td class="px-6 py-4 whitespace-nowrap">
                                     <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
                                         {{ $deployment->status === 'success' ? 'bg-green-100 text-green-800' : '' }}
@@ -136,4 +148,3 @@
         </div>
     </div>
 </div>
-
