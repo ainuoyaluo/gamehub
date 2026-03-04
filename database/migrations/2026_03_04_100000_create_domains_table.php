@@ -14,7 +14,7 @@ return new class extends Migration
             $table->string('name')->unique()->comment('域名');
             $table->text('remark')->nullable()->comment('备注');
             $table->boolean('is_approved')->default(false)->comment('是否过审');
-            $table->timestamp('ssl_expires_at')->nullable()->comment('证书过期时间');
+            $table->date('ssl_expires_at')->nullable()->comment('证书过期时间');
             $table->date('domain_expires_at')->nullable()->comment('域名过期日期');
             $table->timestamps();
 

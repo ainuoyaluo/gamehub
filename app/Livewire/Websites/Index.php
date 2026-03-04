@@ -21,6 +21,7 @@ class Index extends Component
     public $filterStatus = '';
     public $filterServer = '';
     public $filterProject = '';
+    public $filterApproval = '';
     public $perPage = 10;
     public ?int $editingDomainId = null;
     public string $editingDomainName = '';
@@ -94,7 +95,7 @@ class Index extends Component
         $this->editingDomainName = $domain->name;
         $this->domainRemark = $domain->remark ?? '';
         $this->domainIsApproved = $domain->is_approved ? '1' : '0';
-        $this->domainSslExpiresAt = $domain->ssl_expires_at?->format('Y-m-d\TH:i');
+        $this->domainSslExpiresAt = $domain->ssl_expires_at?->format('Y-m-d');
         $this->domainExpiresAt = $domain->domain_expires_at?->format('Y-m-d');
     }
 
@@ -142,6 +143,10 @@ class Index extends Component
                 $query->whereHas('domainEntity', function ($domainQuery) {
                     $domainQuery->where('name', 'like', "%{$this->search}%");
                 });
+        })->when($this->filterApproval !== '', function ($query) {
+            $query->whereHas('domainEntity', function ($domainQuery) {
+                $domainQuery->where('is_approved', $this->filterApproval === '1');
+            });
         })->when($this->filterServer, function ($query) {
             $query->where('server_id', $this->filterServer);
         })->when($this->filterProject, function ($query) {
@@ -271,5 +276,35 @@ class Index extends Component
         $this->domainIsApproved = '0';
         $this->domainSslExpiresAt = null;
         $this->domainExpiresAt = null;
+    }
+
+    public function updatingSearch(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterStatus(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterServer(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterProject(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterApproval(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingPerPage(): void
+    {
+        $this->resetPage();
     }
 }

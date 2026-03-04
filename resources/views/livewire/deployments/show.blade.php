@@ -18,12 +18,19 @@
                 <div class="mb-6 grid grid-cols-2 gap-4">
                     <div>
                         <p class="text-sm text-gray-600">网站域名</p>
-                        <a href="http://{{ $deployment->website->domain }}"
-                           target="_blank"
-                           rel="noopener noreferrer"
-                           class="font-medium text-blue-600 hover:text-blue-900 hover:underline">
-                            {{ $deployment->website->domain }}
-                        </a>
+                        <x-domain-tooltip
+                            :domain="$domainName ?? $deployment->website->domain_name"
+                            :remark="$domainRemark"
+                            :is-approved="$domainIsApproved"
+                            :domain-expires-at="$domainExpiresAt"
+                            :ssl-expires-at="$domainSslExpiresAt"
+                            :record-count="$domainRecordCount"
+                            :server-count="$domainServerCount"
+                            :project-count="$domainProjectCount"
+                            :show-stats="false"
+                            :show-expiry="true"
+                            triggerClass="font-medium text-blue-600 cursor-pointer hover:text-blue-900 transition-colors"
+                        />
                     </div>
                     <div>
                         <p class="text-sm text-gray-600">服务器 IP</p>

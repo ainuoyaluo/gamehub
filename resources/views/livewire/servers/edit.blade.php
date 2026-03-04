@@ -71,7 +71,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-medium text-gray-700">宝塔面板密钥</label>
+                            <label class="block text-sm font-medium text-gray-700">宝塔Api密钥</label>
                             <input wire:model="bt_panel_key" type="text" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
                             @error('bt_panel_key') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>
