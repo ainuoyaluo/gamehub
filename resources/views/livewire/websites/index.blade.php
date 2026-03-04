@@ -21,6 +21,53 @@
                     </div>
                 @endif
 
+                @if($editingDomainId)
+                    <div class="mb-6 border border-indigo-200 bg-indigo-50 rounded-lg p-4">
+                        <div class="flex items-center justify-between mb-3">
+                            <h3 class="text-sm font-semibold text-indigo-900">域名设置：{{ $editingDomainName }}</h3>
+                            <button wire:click="cancelDomainMetaEdit" class="text-sm text-gray-600 hover:text-gray-900">取消编辑</button>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-4 gap-4">
+                            <div class="md:col-span-2">
+                                <label for="domainRemark" class="block text-xs text-gray-600 mb-1">备注</label>
+                                <input id="domainRemark" wire:model.defer="domainRemark" type="text" class="w-full rounded-md border-gray-300 shadow-sm text-sm" placeholder="填写域名备注">
+                                @error('domainRemark') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label for="domainIsApproved" class="block text-xs text-gray-600 mb-1">是否过审</label>
+                                <select id="domainIsApproved" wire:model.defer="domainIsApproved" class="w-full rounded-md border-gray-300 shadow-sm text-sm">
+                                    <option value="0">未过审</option>
+                                    <option value="1">已过审</option>
+                                </select>
+                                @error('domainIsApproved') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label for="domainExpiresAt" class="block text-xs text-gray-600 mb-1">域名到期</label>
+                                <input id="domainExpiresAt" wire:model.defer="domainExpiresAt" type="date" class="w-full rounded-md border-gray-300 shadow-sm text-sm">
+                                @error('domainExpiresAt') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                            </div>
+                            <div>
+                                <label for="domainSslExpiresAt" class="block text-xs text-gray-600 mb-1">证书到期</label>
+                                <input id="domainSslExpiresAt" wire:model.defer="domainSslExpiresAt" type="datetime-local" class="w-full rounded-md border-gray-300 shadow-sm text-sm">
+                                @error('domainSslExpiresAt') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
+                            </div>
+                        </div>
+
+                        <div class="mt-4 flex justify-end">
+                            <button
+                                wire:click="saveDomainMeta"
+                                wire:loading.attr="disabled"
+                                wire:target="saveDomainMeta"
+                                class="inline-flex items-center justify-center rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <span wire:loading.remove wire:target="saveDomainMeta">保存域名设置</span>
+                                <span wire:loading wire:target="saveDomainMeta">保存中...</span>
+                            </button>
+                        </div>
+                    </div>
+                @endif
+
                 <div class="flex items-center gap-6 mb-6">
                     <input wire:model.live="search" type="text" placeholder="搜索域名..." class="rounded-md border-gray-300 shadow-sm text-sm w-80">
                     <select wire:model.live="filterStatus" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
@@ -43,13 +90,18 @@
                     </select>
                 </div>
 
-                <table class="min-w-full divide-y divide-gray-200">
+                <div class="overflow-x-auto">
+                <table class="min-w-[1600px] w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">域名</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">服务器</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">项目</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">状态</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">是否过审</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">备注</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">证书到期</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">域名到期</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">最新部署</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
                     </tr>
@@ -58,9 +110,9 @@
                     @forelse ($websites as $website)
                         <tr class="hover:bg-gray-50 transition-colors duration-150">
                             <td class="px-6 py-4 whitespace-nowrap">
-                                <a href="http://{{ $website->domain }}" target="_blank" rel="noopener noreferrer"
+                                <a href="http://{{ $website->domain_name }}" target="_blank" rel="noopener noreferrer"
                                    class="text-blue-600 hover:text-blue-900 hover:underline">
-                                    {{ $website->domain }}
+                                    {{ $website->domain_name }}
                                 </a>
                                 <div class="text-xs text-gray-400 mt-1">
                                     {{ $website->domain_total_records }} 条记录
@@ -107,6 +159,24 @@
                                         @endif
                                     </span>
                             </td>
+                            <td class="px-6 py-4 whitespace-nowrap">
+                                @if($website->domain_is_approved)
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">已过审</span>
+                                @else
+                                    <span class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-gray-100 text-gray-700">未过审</span>
+                                @endif
+                            </td>
+                            <td class="px-6 py-4 text-sm text-gray-700 max-w-xs">
+                                <div class="truncate" title="{{ $website->domain_remark }}">
+                                    {{ $website->domain_remark ?: '-' }}
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                {{ $website->domain_ssl_expires_at?->format('Y-m-d H:i') ?? '-' }}
+                            </td>
+                            <td class="px-6 py-4 whitespace-nowrap text-sm text-gray-700">
+                                {{ $website->domain_expires_at?->format('Y-m-d') ?? '-' }}
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm">
                                 @if($website->domain_latest_deployment)
                                     <a href="{{ route('deployments.show', $website->domain_latest_deployment->id) }}"
@@ -119,6 +189,7 @@
                                 @endif
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <button wire:click="editDomainMeta({{ $website->id }})" class="text-amber-600 hover:text-amber-900 mr-2">域名设置</button>
                                 @if($website->domain_display_status !== 'deleted')
                                     <button wire:click="deploy({{ $website->id }})" class="text-blue-600 hover:text-blue-900 mr-2">更新</button>
                                     <a href="{{ route('websites.deployments', $website->id) }}" class="text-indigo-600 hover:text-indigo-900 mr-2">日志</a>
@@ -131,7 +202,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" class="px-6 py-8 text-center text-gray-500">
+                            <td colspan="10" class="px-6 py-8 text-center text-gray-500">
                                 <div class="flex flex-col items-center">
                                     <svg class="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -145,6 +216,7 @@
                     @endforelse
                     </tbody>
                 </table>
+                </div>
 
                 <div class="mt-4 overflow-x-auto">
                     <div class="min-w-max flex items-center justify-between gap-6">

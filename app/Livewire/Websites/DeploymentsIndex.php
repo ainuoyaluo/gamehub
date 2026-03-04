@@ -12,6 +12,7 @@ class DeploymentsIndex extends Component
     use WithPagination;
 
     public Website $website;
+    public ?int $domainId = null;
     public string $domain;
     public int $websiteCount = 0;
     public int $serverCount = 0;
@@ -23,11 +24,16 @@ class DeploymentsIndex extends Component
 
     public function mount(Website $website)
     {
-        $this->website = $website->load(['server', 'project']);
-        $this->domain = $website->domain;
+        $this->website = $website->load(['server', 'project', 'domainEntity']);
+        $this->domainId = $website->domain_id;
+        $this->domain = $website->domain_name;
 
         $domainWebsites = Website::query()
-            ->where('domain', $this->domain)
+            ->when($this->domainId, function ($query) {
+                $query->where('domain_id', $this->domainId);
+            }, function ($query) {
+                $query->where('domain', $this->domain);
+            })
             ->get(['id', 'server_id', 'project_id']);
 
         $this->websiteCount = $domainWebsites->count();
@@ -39,7 +45,11 @@ class DeploymentsIndex extends Component
     {
         $deployments = Deployment::query()
             ->whereHas('website', function ($query) {
-                $query->where('domain', $this->domain);
+                $query->when($this->domainId, function ($websiteQuery) {
+                    $websiteQuery->where('domain_id', $this->domainId);
+                }, function ($websiteQuery) {
+                    $websiteQuery->where('domain', $this->domain);
+                });
             })
             ->with(['user', 'website.server', 'website.project'])
             ->when($this->filterType, function ($query) {
@@ -57,7 +67,11 @@ class DeploymentsIndex extends Component
             ->paginate($this->perPage);
 
         $servers = Website::query()
-            ->where('domain', $this->domain)
+            ->when($this->domainId, function ($query) {
+                $query->where('domain_id', $this->domainId);
+            }, function ($query) {
+                $query->where('domain', $this->domain);
+            })
             ->with('server:id,name,ip_address')
             ->get()
             ->pluck('server')

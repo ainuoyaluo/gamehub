@@ -13,6 +13,7 @@ class Website extends Model
     use HasFactory;
 
     protected $fillable = [
+        'domain_id',
         'server_id',
         'project_id',
         'domain',
@@ -46,6 +47,11 @@ class Website extends Model
         return $this->belongsTo(Server::class);
     }
 
+    public function domainEntity(): BelongsTo
+    {
+        return $this->belongsTo(Domain::class, 'domain_id');
+    }
+
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
@@ -77,5 +83,10 @@ class Website extends Model
     public function scopeActive($query)
     {
         return $query->where('status', '!=', 'deleted');
+    }
+
+    public function getDomainNameAttribute(): string
+    {
+        return $this->domainEntity?->name ?? (string)$this->domain;
     }
 }

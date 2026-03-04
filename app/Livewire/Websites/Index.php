@@ -6,6 +6,7 @@ use App\Models\Website;
 use App\Models\Server;
 use App\Models\Project;
 use App\Models\Deployment;
+use App\Models\Domain;
 use App\Jobs\DeployWebsiteJob;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -21,17 +22,32 @@ class Index extends Component
     public $filterServer = '';
     public $filterProject = '';
     public $perPage = 10;
+    public ?int $editingDomainId = null;
+    public string $editingDomainName = '';
+    public string $domainRemark = '';
+    public string $domainIsApproved = '0';
+    public ?string $domainSslExpiresAt = null;
+    public ?string $domainExpiresAt = null;
 
     public function deploy($websiteId, $action = 'update')
     {
-        $website = Website::findOrFail($websiteId);
+        $website = Website::query()
+            ->with('domainEntity')
+            ->findOrFail($websiteId);
+
         $targetWebsites = Website::query()
-            ->where('domain', $website->domain)
+            ->when($website->domain_id, function ($query) use ($website) {
+                $query->where('domain_id', $website->domain_id);
+            }, function ($query) use ($website) {
+                $query->where('domain', $website->domain);
+            })
             ->where('status', '!=', 'deleted')
             ->get();
 
+        $domainName = $website->domain_name;
+
         if ($targetWebsites->isEmpty()) {
-            session()->flash('error', "域名 {$website->domain} 没有可操作的网站记录");
+            session()->flash('error', "域名 {$domainName} 没有可操作的网站记录");
             return;
         }
 
@@ -62,10 +78,70 @@ class Index extends Component
         return $this->deploy($websiteId, 'delete');
     }
 
+    public function editDomainMeta($websiteId): void
+    {
+        $website = Website::query()
+            ->with('domainEntity')
+            ->findOrFail($websiteId);
+
+        $domain = $website->domainEntity;
+        if (!$domain) {
+            session()->flash('error', '当前域名主记录不存在，请先执行迁移并同步数据');
+            return;
+        }
+
+        $this->editingDomainId = $domain->id;
+        $this->editingDomainName = $domain->name;
+        $this->domainRemark = $domain->remark ?? '';
+        $this->domainIsApproved = $domain->is_approved ? '1' : '0';
+        $this->domainSslExpiresAt = $domain->ssl_expires_at?->format('Y-m-d\TH:i');
+        $this->domainExpiresAt = $domain->domain_expires_at?->format('Y-m-d');
+    }
+
+    public function cancelDomainMetaEdit(): void
+    {
+        $this->resetDomainMetaEditor();
+    }
+
+    public function saveDomainMeta(): void
+    {
+        if (!$this->editingDomainId) {
+            session()->flash('error', '请先选择需要编辑的域名');
+            return;
+        }
+
+        $this->validate([
+            'domainRemark' => 'nullable|string|max:2000',
+            'domainIsApproved' => 'required|in:0,1',
+            'domainSslExpiresAt' => 'nullable|date',
+            'domainExpiresAt' => 'nullable|date',
+        ], [
+            'domainRemark.max' => '备注长度不能超过 2000 字符',
+            'domainIsApproved.in' => '过审状态无效',
+            'domainSslExpiresAt.date' => '证书到期时间格式无效',
+            'domainExpiresAt.date' => '域名到期时间格式无效',
+        ]);
+
+        $domain = Domain::findOrFail($this->editingDomainId);
+        $domain->update([
+            'remark' => $this->domainRemark ?: null,
+            'is_approved' => $this->domainIsApproved === '1',
+            'ssl_expires_at' => $this->domainSslExpiresAt ?: null,
+            'domain_expires_at' => $this->domainExpiresAt ?: null,
+        ]);
+
+        session()->flash('message', "域名 {$domain->name} 的元数据已更新");
+        $this->resetDomainMetaEditor();
+    }
+
     public function render()
     {
-        $baseQuery = Website::query()->when($this->search, function ($query) {
-            $query->where('domain', 'like', "%{$this->search}%");
+        $baseQuery = Website::query()
+            ->whereNotNull('domain_id')
+            ->when($this->search, function ($query) {
+                $query->whereHas('domainEntity', function ($domainQuery) {
+                    $domainQuery->where('name', 'like', "%{$this->search}%");
+                });
         })->when($this->filterServer, function ($query) {
             $query->where('server_id', $this->filterServer);
         })->when($this->filterProject, function ($query) {
@@ -74,8 +150,8 @@ class Index extends Component
 
         // 按域名聚合状态,每个域名仅展示一条记录
         $domainSummary = (clone $baseQuery)
-            ->selectRaw('domain, MAX(id) as id, SUM(status = "running") as running_count, SUM(status != "deleted") as active_count')
-            ->groupBy('domain');
+            ->selectRaw('domain_id, MAX(id) as id, SUM(status = "running") as running_count, SUM(status != "deleted") as active_count')
+            ->groupBy('domain_id');
 
         $this->applyDomainStatusFilter($domainSummary);
 
@@ -84,55 +160,56 @@ class Index extends Component
             ->select('id');
 
         $websites = Website::query()
-            ->with(['server', 'project', 'latestDeployment'])
+            ->with(['server', 'project', 'latestDeployment', 'domainEntity'])
             ->whereIn('id', $domainIds)
             ->latest('id')
             ->paginate($this->perPage);
 
-        $domains = $websites->getCollection()->pluck('domain')->filter()->values();
+        $domainIds = $websites->getCollection()->pluck('domain_id')->filter()->values();
 
         $domainStats = Website::query()
             ->selectRaw("
-                domain,
+                domain_id,
                 COUNT(*) as total_records,
                 COUNT(DISTINCT server_id) as server_count,
                 COUNT(DISTINCT project_id) as project_count,
                 SUM(status = 'running') as running_count,
                 SUM(status = 'stopped') as stopped_count
             ")
-            ->whereIn('domain', $domains)
-            ->groupBy('domain')
+            ->whereIn('domain_id', $domainIds)
+            ->groupBy('domain_id')
             ->get()
-            ->keyBy('domain');
+            ->keyBy('domain_id');
 
         $filteredDomainStatusStats = (clone $baseQuery)
-            ->whereIn('domain', $domains)
+            ->whereIn('domain_id', $domainIds)
             ->selectRaw("
-                domain,
+                domain_id,
                 SUM(status = 'running') as running_count,
                 SUM(status = 'stopped') as stopped_count
             ")
-            ->groupBy('domain')
+            ->groupBy('domain_id')
             ->get()
-            ->keyBy('domain');
+            ->keyBy('domain_id');
 
         $latestDeploymentIds = Deployment::query()
             ->join('websites', 'deployments.website_id', '=', 'websites.id')
-            ->whereIn('websites.domain', $domains)
+            ->whereIn('websites.domain_id', $domainIds)
             ->selectRaw('MAX(deployments.id) as id')
-            ->groupBy('websites.domain');
+            ->groupBy('websites.domain_id');
 
         $latestDeployments = Deployment::query()
             ->with('website')
             ->whereIn('id', $latestDeploymentIds)
             ->get()
             ->keyBy(function (Deployment $deployment) {
-                return $deployment->website->domain;
+                return $deployment->website->domain_id;
             });
 
         $websites->getCollection()->transform(function (Website $website) use ($domainStats, $filteredDomainStatusStats, $latestDeployments) {
-            $stats = $domainStats->get($website->domain);
-            $statusStats = $filteredDomainStatusStats->get($website->domain);
+            $stats = $domainStats->get($website->domain_id);
+            $statusStats = $filteredDomainStatusStats->get($website->domain_id);
+            $domain = $website->domainEntity;
 
             $displayStatus = 'deleted';
             if ((int)($statusStats?->running_count ?? 0) > 0) {
@@ -141,11 +218,16 @@ class Index extends Component
                 $displayStatus = 'stopped';
             }
 
+            $website->setAttribute('domain_name', $website->domain_name);
+            $website->setAttribute('domain_remark', $domain?->remark);
+            $website->setAttribute('domain_is_approved', (bool)($domain?->is_approved));
+            $website->setAttribute('domain_ssl_expires_at', $domain?->ssl_expires_at);
+            $website->setAttribute('domain_expires_at', $domain?->domain_expires_at);
             $website->setAttribute('domain_total_records', (int)($stats?->total_records ?? 1));
             $website->setAttribute('domain_server_count', (int)($stats?->server_count ?? 1));
             $website->setAttribute('domain_project_count', (int)($stats?->project_count ?? 1));
             $website->setAttribute('domain_display_status', $displayStatus);
-            $website->setAttribute('domain_latest_deployment', $latestDeployments->get($website->domain));
+            $website->setAttribute('domain_latest_deployment', $latestDeployments->get($website->domain_id));
 
             return $website;
         });
@@ -179,5 +261,15 @@ class Index extends Component
         if ($this->filterStatus === 'deleted') {
             $domainSummary->havingRaw("SUM(status != 'deleted') = 0");
         }
+    }
+
+    private function resetDomainMetaEditor(): void
+    {
+        $this->editingDomainId = null;
+        $this->editingDomainName = '';
+        $this->domainRemark = '';
+        $this->domainIsApproved = '0';
+        $this->domainSslExpiresAt = null;
+        $this->domainExpiresAt = null;
     }
 }
