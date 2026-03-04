@@ -19,6 +19,7 @@ class DeploymentsIndex extends Component
     public $filterType = '';
     public $filterStatus = '';
     public $filterServer = '';
+    public int $perPage = 10;
 
     public function mount(Website $website)
     {
@@ -53,7 +54,7 @@ class DeploymentsIndex extends Component
                 });
             })
             ->latest()
-            ->paginate(15);
+            ->paginate($this->perPage);
 
         $servers = Website::query()
             ->where('domain', $this->domain)
@@ -82,6 +83,11 @@ class DeploymentsIndex extends Component
     }
 
     public function updatingFilterServer(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingPerPage(): void
     {
         $this->resetPage();
     }

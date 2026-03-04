@@ -141,8 +141,32 @@
                     </tbody>
                 </table>
 
-                <div class="mt-4">
-                    {{ $deployments->links() }}
+                <div class="mt-4 overflow-x-auto">
+                    <div class="min-w-max flex items-center justify-between gap-6">
+                    <div class="flex items-center space-x-2 whitespace-nowrap">
+                        <label for="deploymentPerPage" class="text-sm text-gray-700">每页显示:</label>
+                        <select wire:model.live="perPage" id="deploymentPerPage" class="rounded-md border-gray-300 shadow-sm text-sm">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                            <option value="100">100</option>
+                        </select>
+                        <span class="text-sm text-gray-700">共 {{ $deployments->total() }} 条记录</span>
+                    </div>
+
+                    <div class="flex items-center gap-4 whitespace-nowrap">
+                        <span class="text-sm text-gray-700">
+                            @if($deployments->count() > 0)
+                                显示 {{ $deployments->firstItem() }} 到 {{ $deployments->lastItem() }} / 共 {{ $deployments->total() }} 条
+                            @else
+                                显示 0 条结果
+                            @endif
+                        </span>
+                        <div>
+                            {{ $deployments->links('vendor.livewire.tailwind-cn') }}
+                        </div>
+                    </div>
+                    </div>
                 </div>
             </div>
         </div>

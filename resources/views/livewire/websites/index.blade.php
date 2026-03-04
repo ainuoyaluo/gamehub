@@ -63,7 +63,7 @@
                                     {{ $website->domain }}
                                 </a>
                                 <div class="text-xs text-gray-400 mt-1">
-                                    {{ $website->domain_total_records }} 条部署记录
+                                    {{ $website->domain_total_records }} 条记录
                                 </div>
                             </td>
                             <td class="px-6 py-4 whitespace-nowrap">
@@ -146,8 +146,9 @@
                     </tbody>
                 </table>
 
-                <div class="mt-4 flex items-center justify-between">
-                    <div class="flex items-center space-x-2">
+                <div class="mt-4 overflow-x-auto">
+                    <div class="min-w-max flex items-center justify-between gap-6">
+                    <div class="flex items-center space-x-2 whitespace-nowrap">
                         <label for="perPage" class="text-sm text-gray-700">每页显示:</label>
                         <select wire:model.live="perPage" id="perPage" class="rounded-md border-gray-300 shadow-sm text-sm">
                             <option value="10">10</option>
@@ -155,11 +156,21 @@
                             <option value="50">50</option>
                             <option value="100">100</option>
                         </select>
-                        <span class="text-sm text-gray-700">共 {{ $websites->total() }} 个域名</span>
+                        <span class="text-sm text-gray-700">共 {{ $websites->total() }} 个</span>
                     </div>
 
-                    <div>
-                        {{ $websites->links() }}
+                    <div class="flex items-center gap-4 whitespace-nowrap">
+                        <span class="text-sm text-gray-700">
+                            @if($websites->count() > 0)
+                                显示 {{ $websites->firstItem() }} 到 {{ $websites->lastItem() }} / 共 {{ $websites->total() }} 个
+                            @else
+                                显示 0 条结果
+                            @endif
+                        </span>
+                        <div>
+                            {{ $websites->links('vendor.livewire.tailwind-cn') }}
+                        </div>
+                    </div>
                     </div>
                 </div>
             </div>
