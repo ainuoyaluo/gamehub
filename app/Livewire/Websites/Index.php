@@ -34,8 +34,6 @@ class Index extends Component
 
     // 域名所属人员
     public array $domainMemberIds = [];
-    // 是否为继承自服务器的人员（用于提示）
-    public bool $domainMembersInherited = false;
 
     public function deploy($websiteId, $action = 'update')
     {
@@ -105,27 +103,8 @@ class Index extends Component
         $this->domainSslExpiresAt = $domain->ssl_expires_at?->format('Y-m-d');
         $this->domainExpiresAt = $domain->domain_expires_at?->format('Y-m-d');
 
-        // 加载域名人员，如果没有则尝试从最新部署服务器继承
-        $existingMemberCount = $domain->members()->count();
-        if ($existingMemberCount === 0) {
-            // 获取该域名最新部署的服务器
-            $latestServer = Website::query()
-                ->where('domain_id', $domain->id)
-                ->whereNotNull('server_id')
-                ->latest('id')
-                ->first()?->server;
-
-            if ($latestServer && $latestServer->members()->count() > 0) {
-                $this->domainMemberIds = $latestServer->members->pluck('id')->map(fn($id) => (string) $id)->toArray();
-                $this->domainMembersInherited = true;
-            } else {
-                $this->domainMemberIds = [];
-                $this->domainMembersInherited = false;
-            }
-        } else {
-            $this->domainMemberIds = $domain->members->pluck('id')->map(fn($id) => (string) $id)->toArray();
-            $this->domainMembersInherited = false;
-        }
+        // 仅使用域名直绑人员，不再从服务器继承
+        $this->domainMemberIds = $domain->members->pluck('id')->map(fn($id) => (string) $id)->toArray();
     }
 
     public function cancelDomainMetaEdit(): void
@@ -184,9 +163,10 @@ class Index extends Component
         })->when($this->filterProject, function ($query) {
             $query->where('project_id', $this->filterProject);
         })->when($this->filterMember, function ($query) {
-            // 筛选域名绑定了指定人员的记录
-            $query->whereHas('domainEntity.members', function ($memberQuery) {
-                $memberQuery->where('dict_items.id', $this->filterMember);
+            // 仅筛选域名直绑了指定人员的记录
+            $memberId = $this->filterMember;
+            $query->whereHas('domainEntity.members', function ($memberQuery) use ($memberId) {
+                $memberQuery->where('dict_items.id', $memberId);
             });
         });
 
@@ -202,7 +182,7 @@ class Index extends Component
             ->select('id');
 
         $websites = Website::query()
-            ->with(['server', 'project', 'latestDeployment', 'domainEntity', 'domainEntity.members'])
+            ->with(['server', 'server.members', 'project', 'latestDeployment', 'domainEntity', 'domainEntity.members'])
             ->whereIn('id', $domainIds)
             ->latest('id')
             ->paginate($this->perPage);
@@ -323,7 +303,6 @@ class Index extends Component
         $this->domainSslExpiresAt = null;
         $this->domainExpiresAt = null;
         $this->domainMemberIds = [];
-        $this->domainMembersInherited = false;
     }
 
     public function updatingSearch(): void

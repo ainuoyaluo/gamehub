@@ -7,6 +7,12 @@
                 <form wire:submit="save">
                     <div class="grid grid-cols-1 gap-6">
                         <div>
+                            <label class="block text-sm font-medium text-gray-700">域名 *</label>
+                            <input wire:model="domain" type="text" placeholder="example.com" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
+                            @error('domain') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+                        </div>
+
+                        <div>
                             <label class="block text-sm font-medium text-gray-700">选择服务器 *</label>
                             <div class="mt-1">
                                 <x-server-select
@@ -18,6 +24,44 @@
                             @error('server_id') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>
 
+                        @if($server_id)
+                            <div>
+                                <label class="block text-sm font-medium text-gray-700">所属人员</label>
+                                @if($personnelItems->isEmpty())
+                                    <p class="mt-1 text-xs text-gray-400">
+                                        暂无人员字典项，请先前往
+                                        <a href="{{ route('dicts.index') }}" class="text-blue-600 hover:underline">字典管理</a>
+                                        添加人员。
+                                    </p>
+                                @else
+                                    @if(count($memberIds) > 0)
+                                        <div class="mt-2 flex flex-wrap gap-1">
+                                            @foreach($personnelItems->whereIn('id', $memberIds) as $selected)
+                                                <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700">
+                                                    {{ $selected->label }}
+                                                </span>
+                                            @endforeach
+                                        </div>
+                                    @endif
+                                    <div class="mt-2 max-h-40 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
+                                        @foreach($personnelItems as $item)
+                                            <label class="flex items-center px-4 py-2 hover:bg-gray-50 cursor-pointer">
+                                                <input type="checkbox"
+                                                       wire:model="memberIds"
+                                                       value="{{ $item->id }}"
+                                                       class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                                                <span class="ml-3 text-sm text-gray-700">{{ $item->label }}</span>
+                                                @if($item->remark)
+                                                    <span class="ml-2 text-xs text-gray-400">{{ $item->remark }}</span>
+                                                @endif
+                                            </label>
+                                        @endforeach
+                                    </div>
+                                    @error('memberIds.*') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
+                                @endif
+                            </div>
+                        @endif
+
                         <div>
                             <label class="block text-sm font-medium text-gray-700">选择项目 *</label>
                             <select wire:model="project_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
@@ -27,12 +71,6 @@
                                 @endforeach
                             </select>
                             @error('project_id') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
-
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">域名 *</label>
-                            <input wire:model="domain" type="text" placeholder="example.com" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                            @error('domain') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>
 
                         <div>

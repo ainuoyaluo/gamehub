@@ -327,11 +327,6 @@
                         {{-- 所属人员选择区块 --}}
                         <div>
                             <label class="mb-1.5 block text-xs font-medium text-gray-600">所属人员</label>
-                            @if($domainMembersInherited)
-                                <div class="mb-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
-                                    以下人员从最新部署服务器自动继承，可按需修改后保存。
-                                </div>
-                            @endif
                             @if($personnelItems->isEmpty())
                                 <p class="text-xs text-gray-400">
                                     暂无人员字典项，请先前往
