@@ -36,6 +36,13 @@ class Index extends Component
     public function delete($serverId)
     {
         $server = Server::findOrFail($serverId);
+
+        // 检查是否有关联的网站记录（包含已删除状态的），有则禁止删除服务器
+        if ($server->websites()->count() > 0) {
+            session()->flash('error', "服务器「{$server->name}」存在关联的网站部署记录，无法删除");
+            return;
+        }
+
         $server->delete();
 
         session()->flash('message', '服务器删除成功');

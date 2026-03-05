@@ -24,28 +24,31 @@ class Edit extends Component
     // 所属人员（多选）
     public array $selectedMemberIds = [];
 
-    protected $rules = [
-        'name'        => 'required|string|max:255',
-        'ip_address'  => 'required|ip',
-        'environment' => 'required|in:dev,test,prod',
-        'ssh_port'    => 'required|integer',
-        'ssh_username' => 'required|string',
-        'ssh_password' => 'nullable|string',
-        'description' => 'nullable|string',
-        'bt_panel_url' => 'nullable|url',
-        'bt_panel_key' => 'nullable|string',
-        'status'      => 'required|in:active,inactive',
-    ];
+    protected function rules(): array
+    {
+        return [
+            'name'        => 'required|string|max:255',
+            'ip_address'  => 'required|ip|unique:servers,ip_address,' . $this->server->id,
+            'environment' => 'required|in:dev,test,prod',
+            'ssh_port'    => 'required|integer',
+            'ssh_username' => 'required|string',
+            'ssh_password' => 'nullable|string',
+            'description' => 'nullable|string',
+            'bt_panel_url' => 'nullable|string',
+            'bt_panel_key' => 'nullable|string',
+            'status'      => 'required|in:active,inactive',
+        ];
+    }
 
     protected $messages = [
         'name.required'        => '服务器名称为必填项',
         'ip_address.required'  => 'IP地址为必填项',
         'ip_address.ip'        => 'IP地址格式不正确',
+        'ip_address.unique'    => '该IP地址已被其他服务器使用',
         'environment.required' => '环境类型为必填项',
         'ssh_port.required'    => 'SSH端口为必填项',
         'ssh_port.integer'     => 'SSH端口必须为数字',
         'ssh_username.required' => 'SSH用户名为必填项',
-        'bt_panel_url.url'     => '宝塔面板地址格式不正确',
         'status.required'      => '状态为必填项',
     ];
 
@@ -57,6 +60,7 @@ class Edit extends Component
         $this->environment = $server->environment;
         $this->ssh_port = $server->ssh_port;
         $this->ssh_username = $server->ssh_username;
+        $this->ssh_password = $server->ssh_password;
         $this->description = $server->description;
         $this->bt_panel_url = $server->bt_panel_url;
         $this->bt_panel_key = $server->bt_panel_key;

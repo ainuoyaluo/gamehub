@@ -12,20 +12,20 @@ class Create extends Component
     public $environment = 'prod';
     public $ssh_port = 22;
     public $ssh_username = 'root';
-    public $ssh_password;
+    public $ssh_password= 'Y0ba@8OUkC7V3GhC';
     public $description;
     public $bt_panel_url;
     public $bt_panel_key;
 
     protected $rules = [
         'name' => 'required|string|max:255',
-        'ip_address' => 'required|ip',
+        'ip_address' => 'required|ip|unique:servers,ip_address',
         'environment' => 'required|in:dev,test,prod',
         'ssh_port' => 'required|integer',
         'ssh_username' => 'required|string',
         'ssh_password' => 'required|string',
         'description' => 'nullable|string',
-        'bt_panel_url' => 'nullable|url',
+        'bt_panel_url' => 'nullable|string',
         'bt_panel_key' => 'nullable|string',
     ];
 
@@ -33,12 +33,12 @@ class Create extends Component
         'name.required' => '服务器名称为必填项',
         'ip_address.required' => 'IP地址为必填项',
         'ip_address.ip' => 'IP地址格式不正确',
+        'ip_address.unique' => '该IP地址服务器已经存在',
         'environment.required' => '环境类型为必填项',
         'ssh_port.required' => 'SSH端口为必填项',
         'ssh_port.integer' => 'SSH端口必须为数字',
         'ssh_username.required' => 'SSH用户名为必填项',
         'ssh_password.required' => 'SSH密码为必填项',
-        'bt_panel_url.url' => '宝塔面板地址格式不正确',
     ];
 
     public function save()
