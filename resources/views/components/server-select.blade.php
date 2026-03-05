@@ -5,17 +5,32 @@
     'showAllOption' => false,        // 是否显示"全部"选项（用于筛选场景）
     'allLabel' => '全部',            // "全部"选项的文字
     'width' => 'w-full',            // 触发按钮宽度，如 'w-full'、'w-44'
+    'showMembers' => false,         // 是否展示服务器所属人员
 ])
 
 <div class="relative {{ $width }}"
      x-data="{
          open: false,
          search: '',
-         servers: @js($servers->map(fn($s) => ['id' => $s->id, 'label' => $s->name . ' (' . $s->ip_address . ')'])),
+         showMembers: @js($showMembers),
+         servers: @js($servers->map(function ($s) {
+             $memberNames = $s->relationLoaded('members')
+                 ? $s->members->pluck('label')->filter()->values()->all()
+                 : [];
+
+             return [
+                 'id' => $s->id,
+                 'label' => $s->name . ' (' . $s->ip_address . ')',
+                 'memberText' => implode('、', $memberNames),
+             ];
+         })),
          get filtered() {
              if (!this.search) return this.servers;
              const q = this.search.toLowerCase();
-             return this.servers.filter(s => s.label.toLowerCase().includes(q));
+             return this.servers.filter(s => {
+                 const haystack = `${s.label} ${s.memberText || ''}`.toLowerCase();
+                 return haystack.includes(q);
+             });
          },
          get selectedLabel() {
              const id = $wire.{{ $wireModel }};
@@ -82,8 +97,13 @@
             <template x-for="server in filtered" :key="server.id">
                 <div @click="select(server.id)"
                      class="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 hover:text-blue-700"
-                     :class="{ 'bg-blue-50 text-blue-700 font-medium': $wire.{{ $wireModel }} == server.id }"
-                     x-text="server.label">
+                     :class="{ 'bg-blue-50 text-blue-700 font-medium': $wire.{{ $wireModel }} == server.id }">
+                    <div class="truncate" x-text="server.label"></div>
+                    <template x-if="showMembers">
+                        <div class="mt-0.5 text-xs text-gray-500 truncate"
+                             x-text="server.memberText ? `所属人：${server.memberText}` : '所属人：未配置'">
+                        </div>
+                    </template>
                 </div>
             </template>
 

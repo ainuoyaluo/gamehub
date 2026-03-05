@@ -124,7 +124,7 @@ class Create extends Component
 
     public function render()
     {
-        $servers = Server::where('status', 'active')->get();
+        $servers = Server::with('members')->where('status', 'active')->get();
         $projects = Project::all();
 
         return view('livewire.websites.create', [

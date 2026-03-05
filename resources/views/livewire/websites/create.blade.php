@@ -19,6 +19,7 @@
                                     :servers="$servers"
                                     wire-model="server_id"
                                     placeholder="请选择服务器"
+                                    :show-members="true"
                                 />
                             </div>
                             @error('server_id') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
