@@ -35,80 +35,13 @@
                         <option value="0">未过审</option>
                     </select>
                     {{-- 可搜索的服务器下拉选择器 --}}
-                    <div class="relative" x-data="{
-                        open: false,
-                        search: '',
-                        servers: @js($servers->map(fn($s) => ['id' => $s->id, 'label' => $s->ip_address . '(' . $s->name . ')'])),
-                        get filtered() {
-                            if (!this.search) return this.servers;
-                            const q = this.search.toLowerCase();
-                            return this.servers.filter(s => s.label.toLowerCase().includes(q));
-                        },
-                        get selectedLabel() {
-                            const id = $wire.filterServer;
-                            if (!id) return '所有服务器';
-                            const s = this.servers.find(s => s.id == id);
-                            return s ? s.label : '所有服务器';
-                        },
-                        select(id) {
-                            $wire.set('filterServer', id);
-                            this.open = false;
-                            this.search = '';
-                        },
-                        toggle() {
-                            this.open = !this.open;
-                            if (this.open) {
-                                this.$nextTick(() => this.$refs.searchInput?.focus());
-                            }
-                        }
-                    }" @click.outside="open = false; search = ''">
-                        <button type="button"
-                                @click="toggle()"
-                                class="inline-flex items-center justify-between gap-1 rounded-md border border-gray-300 bg-white shadow-sm px-3 py-[7px] text-sm text-gray-700 w-44 hover:border-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500">
-                            <span class="truncate" x-text="selectedLabel"></span>
-                            <svg class="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
-                            </svg>
-                        </button>
-
-                        <div x-show="open"
-                             x-cloak
-                             x-transition:enter="transition ease-out duration-100"
-                             x-transition:enter-start="opacity-0 scale-95"
-                             x-transition:enter-end="opacity-100 scale-100"
-                             x-transition:leave="transition ease-in duration-75"
-                             x-transition:leave-start="opacity-100 scale-100"
-                             x-transition:leave-end="opacity-0 scale-95"
-                             class="absolute left-0 z-50 mt-1 w-56 rounded-lg border border-gray-200 bg-white shadow-lg">
-                            {{-- 搜索输入框 --}}
-                            <div class="p-2 border-b border-gray-100">
-                                <input x-ref="searchInput"
-                                       x-model="search"
-                                       @keydown.escape="open = false; search = ''"
-                                       type="text"
-                                       placeholder="搜索服务器..."
-                                       class="w-full rounded-md border-gray-300 shadow-sm text-sm py-1.5 px-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500">
-                            </div>
-                            {{-- 选项列表 --}}
-                            <div class="max-h-48 overflow-y-auto py-1">
-                                <div @click="select('')"
-                                     class="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 hover:text-blue-700"
-                                     :class="{ 'bg-blue-50 text-blue-700 font-medium': !$wire.filterServer }">
-                                    全部
-                                </div>
-                                <template x-for="server in filtered" :key="server.id">
-                                    <div @click="select(server.id)"
-                                         class="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 hover:text-blue-700"
-                                         :class="{ 'bg-blue-50 text-blue-700 font-medium': $wire.filterServer == server.id }"
-                                         x-text="server.label">
-                                    </div>
-                                </template>
-                                <div x-show="filtered.length === 0" class="px-3 py-2 text-sm text-gray-400">
-                                    无匹配结果
-                                </div>
-                            </div>
-                        </div>
-                    </div>
+                    <x-server-select
+                        :servers="$servers"
+                        wire-model="filterServer"
+                        placeholder="所有服务器"
+                        :show-all-option="true"
+                        width="w-44"
+                    />
                     <select wire:model.live="filterProject" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
                         <option value="">所有项目</option>
                         @foreach($projects as $project)

@@ -8,12 +8,13 @@
                     <div class="grid grid-cols-1 gap-6">
                         <div>
                             <label class="block text-sm font-medium text-gray-700">选择服务器 *</label>
-                            <select wire:model="server_id" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                                <option value="">请选择服务器</option>
-                                @foreach($servers as $server)
-                                    <option value="{{ $server->id }}">{{ $server->name }} ({{ $server->ip_address }})</option>
-                                @endforeach
-                            </select>
+                            <div class="mt-1">
+                                <x-server-select
+                                    :servers="$servers"
+                                    wire-model="server_id"
+                                    placeholder="请选择服务器"
+                                />
+                            </div>
                             @error('server_id') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
                         </div>
 
