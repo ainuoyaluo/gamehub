@@ -92,8 +92,8 @@ class DeployService
             $scriptArgs .= ' '.escapeshellarg($this->website->branch);
             $scriptArgs .= ' '.escapeshellarg($gitRepo);
 
-            // 始终传递 vertical_field (即使为空),保证参数位置固定
-            $scriptArgs .= ' '.escapeshellarg($this->website->vertical_field ?? '');
+            // 保留一个空参数占位,避免已有脚本参数位序错位
+            $scriptArgs .= ' '.escapeshellarg('');
 
             // 始终传递 Git 认证信息（无认证时传空字符串，保证 $5/$6 参数位置固定）
             if ($project->git_auth_type === 'password' && $project->git_username && $project->git_password) {

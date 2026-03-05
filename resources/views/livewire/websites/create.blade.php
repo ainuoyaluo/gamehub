@@ -100,11 +100,6 @@
                             </div>
                         @endif
 
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700">垂直领域（资讯类项目）</label>
-                            <input wire:model="vertical_field" type="text" placeholder="如：科技、财经等" class="mt-1 block w-full rounded-md border-gray-300 shadow-sm">
-                            @error('vertical_field') <span class="text-red-500 text-sm">{{ $message }}</span> @enderror
-                        </div>
                     </div>
 
                     <div class="mt-6 flex justify-end space-x-3">

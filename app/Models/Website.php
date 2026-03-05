@@ -27,7 +27,6 @@ class Website extends Model
         'has_ssl',
         'ssl_type',
         'ssl_expires_at',
-        'vertical_field',
         'deployed_at',
     ];
 

@@ -21,7 +21,6 @@ class Create extends Component
     public $has_database = true;
     public $has_ssl = false;
     public $ssl_type = 'none';
-    public $vertical_field;
     public array $memberIds = [];
 
     protected $rules = [
@@ -32,7 +31,6 @@ class Create extends Component
         'has_database' => 'boolean',
         'has_ssl' => 'boolean',
         'ssl_type' => 'required|in:none,letsencrypt,custom',
-        'vertical_field' => 'nullable|string',
         'memberIds' => 'array',
         'memberIds.*' => 'exists:dict_items,id',
     ];
@@ -99,7 +97,6 @@ class Create extends Component
                 'has_database' => $this->has_database,
                 'has_ssl' => $this->has_ssl,
                 'ssl_type' => $this->ssl_type,
-                'vertical_field' => $this->vertical_field,
                 'status' => 'stopped',
             ]);
 
