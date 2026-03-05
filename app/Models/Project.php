@@ -15,8 +15,6 @@ class Project extends Model
         'name',
         'description',
         'git_repository',
-        'git_auth_type',
-        'git_ssh_key',
         'git_username',
         'git_password',
         'type',
@@ -31,7 +29,6 @@ class Project extends Model
     ];
 
     protected $hidden = [
-        'git_ssh_key',
         'git_password',
     ];
 

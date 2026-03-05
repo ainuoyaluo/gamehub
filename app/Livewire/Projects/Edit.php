@@ -19,10 +19,6 @@ class Edit extends Component
 
     public $git_repository;
 
-    public $git_auth_type;
-
-    public $git_ssh_key;
-
     public $git_username;
 
     public $git_password;
@@ -57,8 +53,6 @@ class Edit extends Component
         'name' => 'required|string|max:255',
         'description' => 'nullable|string',
         'git_repository' => 'required|string',
-        'git_auth_type' => 'required|in:ssh,password',
-        'git_ssh_key' => 'nullable',
         'git_username' => 'nullable',
         'git_password' => 'nullable',
         'type' => 'required|in:laravel,laravel-news,thinkphp,wordpress,static',
@@ -70,7 +64,6 @@ class Edit extends Component
     protected $messages = [
         'name.required' => '项目名称为必填项',
         'git_repository.required' => 'Git 仓库地址为必填项',
-        'git_auth_type.required' => 'Git 认证方式为必填项',
         'type.required' => '项目类型为必填项',
     ];
 
@@ -80,8 +73,8 @@ class Edit extends Component
         $this->name = $project->name;
         $this->description = $project->description;
         $this->git_repository = $project->git_repository;
-        $this->git_auth_type = $project->git_auth_type;
         $this->git_username = $project->git_username;
+        $this->git_password = $project->git_password;
         $this->type = $project->type;
         $this->deploy_script = $project->deploy_script;
         $this->update_script = $project->update_script;
@@ -205,23 +198,15 @@ class Edit extends Component
         $this->validate();
 
         $data = $this->only([
-            'name', 'description', 'git_repository', 'git_auth_type', 'type',
+            'name', 'description', 'git_repository', 'type',
             'deploy_script', 'update_script', 'delete_script',
         ]);
 
-        // 根据认证类型更新相应字段
-        if ($this->git_auth_type === 'ssh' && $this->git_ssh_key) {
-            $data['git_ssh_key'] = $this->git_ssh_key;
-            $data['git_username'] = null;
-            $data['git_password'] = null;
-        } elseif ($this->git_auth_type === 'password') {
-            if ($this->git_username) {
-                $data['git_username'] = $this->git_username;
-            }
-            if ($this->git_password) {
-                $data['git_password'] = $this->git_password;
-            }
-            $data['git_ssh_key'] = null;
+        if ($this->git_username) {
+            $data['git_username'] = $this->git_username;
+        }
+        if ($this->git_password) {
+            $data['git_password'] = $this->git_password;
         }
 
         $this->project->update($data);

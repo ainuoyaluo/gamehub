@@ -15,10 +15,6 @@ class Create extends Component
 
     public $git_repository;
 
-    public $git_auth_type = 'ssh';
-
-    public $git_ssh_key;
-
     public $git_username;
 
     public $git_password;
@@ -43,10 +39,8 @@ class Create extends Component
         'name' => 'required|string|max:255',
         'description' => 'nullable|string',
         'git_repository' => 'required|string',
-        'git_auth_type' => 'required|in:ssh,password',
-        'git_ssh_key' => 'required_if:git_auth_type,ssh',
-        'git_username' => 'required_if:git_auth_type,password',
-        'git_password' => 'required_if:git_auth_type,password',
+        'git_username' => 'required|string',
+        'git_password' => 'required|string',
         'type' => 'required|in:laravel,laravel-news,thinkphp,wordpress,static',
         'deploy_script' => 'nullable|string',
         'update_script' => 'nullable|string',
@@ -56,10 +50,8 @@ class Create extends Component
     protected $messages = [
         'name.required' => '项目名称为必填项',
         'git_repository.required' => 'Git 仓库地址为必填项',
-        'git_auth_type.required' => 'Git 认证方式为必填项',
-        'git_ssh_key.required_if' => 'SSH 私钥为必填项',
-        'git_username.required_if' => 'Git 用户名为必填项',
-        'git_password.required_if' => 'Git 密码为必填项',
+        'git_username.required' => 'Git 用户名为必填项',
+        'git_password.required' => 'Git 密码为必填项',
         'type.required' => '项目类型为必填项',
     ];
 
@@ -68,8 +60,8 @@ class Create extends Component
         $this->validate();
 
         Project::create($this->only([
-            'name', 'description', 'git_repository', 'git_auth_type',
-            'git_ssh_key', 'git_username', 'git_password', 'type',
+            'name', 'description', 'git_repository',
+            'git_username', 'git_password', 'type',
             'deploy_script', 'update_script', 'delete_script',
         ]));
 
