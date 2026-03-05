@@ -30,6 +30,8 @@
 <div class="text-sm relative inline-block"
      x-data="{
         showTooltip: false,
+        copied: false,
+        copyTimer: null,
         hoverTimeout: null,
         hideDelay: 180,
         gap: 8,
@@ -75,6 +77,38 @@
         handleViewportChange() {
             if (!this.showTooltip) return;
             this.updatePosition();
+        },
+        copyDomain(domain) {
+            const value = String(domain || '').trim();
+            if (!value) return;
+
+            const done = () => {
+                this.copied = true;
+                if (this.copyTimer) clearTimeout(this.copyTimer);
+                this.copyTimer = setTimeout(() => this.copied = false, 1500);
+            };
+
+            const fallbackCopy = () => {
+                const textarea = document.createElement('textarea');
+                textarea.value = value;
+                textarea.setAttribute('readonly', '');
+                textarea.style.position = 'absolute';
+                textarea.style.left = '-9999px';
+                document.body.appendChild(textarea);
+                textarea.select();
+                try {
+                    document.execCommand('copy');
+                    done();
+                } catch (e) {}
+                document.body.removeChild(textarea);
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText && window.isSecureContext) {
+                navigator.clipboard.writeText(value).then(done).catch(() => fallbackCopy());
+                return;
+            }
+
+            fallbackCopy();
         },
         updatePosition() {
             if (!this.$refs.trigger || !this.$refs.tooltip) return;
@@ -162,10 +196,25 @@
              x-transition:leave-start="opacity-100 transform scale-100"
              x-transition:leave-end="opacity-0 transform scale-95"
              class="fixed z-[70] w-96 bg-white rounded-lg shadow-xl border border-gray-200 p-4"
-             :style="tooltipStyle">
+            :style="tooltipStyle">
             <div class="space-y-3">
                 <div class="border-b border-gray-200 pb-2">
-                    <h3 class="font-semibold text-gray-900 text-base break-all">{{ $domain }}</h3>
+                    <div class="flex items-start gap-1.5">
+                        <h3 class="font-semibold text-gray-900 text-base break-all min-w-0">{{ $domain }}</h3>
+                        <button
+                            type="button"
+                            @click.stop="copyDomain(@js($domain))"
+                            class="mt-0.5 inline-flex shrink-0 items-center gap-1 rounded-md border border-gray-200 bg-gray-50 px-2 py-1 text-xs text-gray-700 transition hover:border-gray-300 hover:bg-white hover:text-gray-900 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            title="复制域名"
+                            aria-label="复制域名"
+                        >
+                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+                                <rect x="9" y="9" width="10" height="12" rx="2" stroke-width="1.8"></rect>
+                                <path d="M15 9V7a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" stroke-width="1.8" stroke-linecap="round"></path>
+                            </svg>
+                            <span x-text="copied ? '已复制' : '复制'"></span>
+                        </button>
+                    </div>
                 </div>
 
                 <div class="space-y-2 text-sm">
