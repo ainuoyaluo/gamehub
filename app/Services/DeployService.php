@@ -96,7 +96,8 @@ class DeployService
             $scriptArgs .= ' '.escapeshellarg('');
 
             // 始终传递 Git 认证信息（无认证时传空字符串，保证 $5/$6 参数位置固定）
-            if ($project->git_auth_type === 'password' && $project->git_username && $project->git_password) {
+            // 2026-03 起已移除 git_auth_type 字段，按用户名/密码是否存在决定是否注入凭据。
+            if ($project->git_username && $project->git_password) {
                 $scriptArgs .= ' '.escapeshellarg($project->git_username);
                 $scriptArgs .= ' '.escapeshellarg($project->git_password);
             } else {
