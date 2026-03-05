@@ -78,7 +78,7 @@
 
                         {{-- 所属人员多选区块 --}}
                         <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">所属人员</label>
+                            <label class="block text-sm font-medium text-gray-700 mb-3">所属人员</label>
                             @if($personnelItems->isEmpty())
                                 <p class="text-sm text-gray-400">
                                     暂无人员字典项，请先前往
@@ -86,19 +86,9 @@
                                     添加人员。
                                 </p>
                             @else
-                                {{-- 已选人员 tags --}}
-                                @if(count($selectedMemberIds) > 0)
-                                    <div class="flex flex-wrap gap-1 mb-2">
-                                        @foreach($personnelItems->whereIn('id', $selectedMemberIds) as $selected)
-                                            <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700">
-                                                {{ $selected->label }}
-                                            </span>
-                                        @endforeach
-                                    </div>
-                                @endif
-                                <div class="max-h-48 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
+                                <div class="rounded-md border border-gray-200 divide-y divide-gray-100">
                                     @foreach($personnelItems as $item)
-                                        <label class="flex items-center px-4 py-2.5 hover:bg-gray-50 cursor-pointer">
+                                        <label class="flex items-center px-4 py-4 hover:bg-gray-50 cursor-pointer">
                                             <input type="checkbox"
                                                    wire:model="selectedMemberIds"
                                                    value="{{ $item->id }}"
@@ -110,6 +100,15 @@
                                         </label>
                                     @endforeach
                                 </div>
+                                @if(count($selectedMemberIds) > 0)
+                                    <div class="flex flex-wrap gap-1.5 mt-3">
+                                        @foreach($personnelItems->whereIn('id', $selectedMemberIds) as $selected)
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700">
+                                                {{ $selected->label }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
                             @endif
                         </div>
                     </div>

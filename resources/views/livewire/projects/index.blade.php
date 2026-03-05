@@ -23,7 +23,7 @@
 
                 <div class="mb-4">
                     <input wire:model.live="search" type="text" placeholder="搜索项目名称或仓库..."
-                           class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm w-full">
+                           class="border-gray-300 focus:border-indigo-500 focus:ring-indigo-500 rounded-md shadow-sm text-sm w-64">
                 </div>
 
                 <table class="min-w-full divide-y divide-gray-200">
@@ -70,8 +70,28 @@
                     </tbody>
                 </table>
 
-                <div class="mt-4">
-                    {{ $projects->links() }}
+                <div class="mt-4 flex items-center justify-between">
+                    <div class="flex items-center space-x-2">
+                        <label for="perPage" class="text-sm text-gray-700">每页显示:</label>
+                        <select wire:model.live="perPage" id="perPage" class="rounded-md border-gray-300 shadow-sm text-sm">
+                            <option value="10">10</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                        <span class="text-sm text-gray-700">共 {{ $projects->total() }} 个</span>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <span class="text-sm text-gray-700">
+                            @if($projects->count() > 0)
+                                显示 {{ $projects->firstItem() }} 到 {{ $projects->lastItem() }} / 共 {{ $projects->total() }} 个
+                            @else
+                                显示 0 条结果
+                            @endif
+                        </span>
+                        <div>
+                            {{ $projects->links('vendor.livewire.tailwind-cn') }}
+                        </div>
+                    </div>
                 </div>
             </div>
         </div>

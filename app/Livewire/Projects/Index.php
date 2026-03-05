@@ -11,6 +11,7 @@ class Index extends Component
     use WithPagination;
 
     public $search = '';
+    public int $perPage = 10;
 
     public function delete($projectId)
     {
@@ -36,7 +37,7 @@ class Index extends Component
             })
             ->withCount('websites')
             ->latest()
-            ->paginate(10);
+            ->paginate($this->perPage);
 
         return view('livewire.projects.index', [
             'projects' => $projects,

@@ -14,6 +14,8 @@ class Index extends Component
     use WithPagination;
 
     public $search = '';
+    public $filterMember = '';
+    public int $perPage = 10;
 
     // 人员管理 Modal 状态
     public ?int $editingServerMembersId = null;
@@ -75,11 +77,17 @@ class Index extends Component
         $servers = Server::query()
             ->with('members')
             ->when($this->search, function ($query) {
-                $query->where('name', 'like', "%{$this->search}%")
+                $query->where(function ($q) {
+                    $q->where('name', 'like', "%{$this->search}%")
                       ->orWhere('ip_address', 'like', "%{$this->search}%");
+                });
+            })
+            ->when($this->filterMember, function ($query) {
+                // 按所属人员筛选：只保留关联了该人员的服务器
+                $query->whereHas('members', fn($q) => $q->where('dict_items.id', $this->filterMember));
             })
             ->latest()
-            ->paginate(10);
+            ->paginate($this->perPage);
 
         // 获取所有启用的人员字典项（用于 Modal 中的选择列表）
         $personnelItems = DictItem::query()
