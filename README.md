@@ -103,6 +103,39 @@ php artisan tinker
 # >>> \App\Models\User::create(['name' => '管理员', 'email' => 'admin@example.com', 'password' => bcrypt('your_password')]);
 ```
 
+### 五点一、已部署项目更新步骤（生产环境）
+
+如果你是**已有线上实例**，代码更新后按以下顺序执行：
+
+```bash
+# 1) 拉取最新代码
+git pull
+
+# 2) 安装/更新后端依赖（如 composer.lock 有变化）
+composer install --no-dev --optimize-autoloader --no-interaction
+
+# 3) 安装/更新前端依赖并重新构建（如 package-lock.json 有变化）
+npm install
+npm run build
+
+# 4) 执行数据库迁移（生产必须加 --force）
+php artisan migrate --force
+
+# 5) 重启队列 Worker 让新代码生效
+php artisan queue:restart
+```
+
+本项目在 `2026-03` 引入“`domains`（域名主表）+ `websites`（部署实例表）”设计后，历史数据回填逻辑已经内置在迁移中，因此更新时执行一次 `php artisan migrate --force` 即可完成结构升级与数据关联。
+
+建议迁移后执行以下校验 SQL，确保历史数据全部关联成功：
+
+```sql
+-- 预期为 0：有 domain 但没有 domain_id 的历史记录
+SELECT COUNT(*) AS unlinked_rows
+FROM websites
+WHERE domain IS NOT NULL AND TRIM(domain) <> '' AND domain_id IS NULL;
+```
+
 ### 六、配置缓存（生产优化）
 
 ```bash
