@@ -42,6 +42,9 @@ new class extends Component
                     <x-nav-link :href="route('websites.index')" :active="request()->routeIs('websites.*')" wire:navigate>
                         网站
                     </x-nav-link>
+                    <x-nav-link :href="route('dicts.index')" :active="request()->routeIs('dicts.*')" wire:navigate>
+                        字典管理
+                    </x-nav-link>
                 </div>
             </div>
 
@@ -101,6 +104,9 @@ new class extends Component
             </x-responsive-nav-link>
             <x-responsive-nav-link :href="route('websites.index')" :active="request()->routeIs('websites.*')" wire:navigate>
                 网站
+            </x-responsive-nav-link>
+            <x-responsive-nav-link :href="route('dicts.index')" :active="request()->routeIs('dicts.*')" wire:navigate>
+                字典管理
             </x-responsive-nav-link>
         </div>
 

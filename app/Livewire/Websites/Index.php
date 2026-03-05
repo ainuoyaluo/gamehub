@@ -7,6 +7,7 @@ use App\Models\Server;
 use App\Models\Project;
 use App\Models\Deployment;
 use App\Models\Domain;
+use App\Models\DictItem;
 use App\Jobs\DeployWebsiteJob;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
@@ -22,6 +23,7 @@ class Index extends Component
     public $filterServer = '';
     public $filterProject = '';
     public $filterApproval = '';
+    public $filterMember = '';
     public $perPage = 10;
     public ?int $editingDomainId = null;
     public string $editingDomainName = '';
@@ -29,6 +31,11 @@ class Index extends Component
     public string $domainIsApproved = '0';
     public ?string $domainSslExpiresAt = null;
     public ?string $domainExpiresAt = null;
+
+    // 域名所属人员
+    public array $domainMemberIds = [];
+    // 是否为继承自服务器的人员（用于提示）
+    public bool $domainMembersInherited = false;
 
     public function deploy($websiteId, $action = 'update')
     {
@@ -97,6 +104,28 @@ class Index extends Component
         $this->domainIsApproved = $domain->is_approved ? '1' : '0';
         $this->domainSslExpiresAt = $domain->ssl_expires_at?->format('Y-m-d');
         $this->domainExpiresAt = $domain->domain_expires_at?->format('Y-m-d');
+
+        // 加载域名人员，如果没有则尝试从最新部署服务器继承
+        $existingMemberCount = $domain->members()->count();
+        if ($existingMemberCount === 0) {
+            // 获取该域名最新部署的服务器
+            $latestServer = Website::query()
+                ->where('domain_id', $domain->id)
+                ->whereNotNull('server_id')
+                ->latest('id')
+                ->first()?->server;
+
+            if ($latestServer && $latestServer->members()->count() > 0) {
+                $this->domainMemberIds = $latestServer->members->pluck('id')->map(fn($id) => (string) $id)->toArray();
+                $this->domainMembersInherited = true;
+            } else {
+                $this->domainMemberIds = [];
+                $this->domainMembersInherited = false;
+            }
+        } else {
+            $this->domainMemberIds = $domain->members->pluck('id')->map(fn($id) => (string) $id)->toArray();
+            $this->domainMembersInherited = false;
+        }
     }
 
     public function cancelDomainMetaEdit(): void
@@ -112,24 +141,27 @@ class Index extends Component
         }
 
         $this->validate([
-            'domainRemark' => 'nullable|string|max:2000',
+            'domainRemark'     => 'nullable|string|max:2000',
             'domainIsApproved' => 'required|in:0,1',
             'domainSslExpiresAt' => 'nullable|date',
-            'domainExpiresAt' => 'nullable|date',
+            'domainExpiresAt'  => 'nullable|date',
         ], [
-            'domainRemark.max' => '备注长度不能超过 2000 字符',
-            'domainIsApproved.in' => '过审状态无效',
+            'domainRemark.max'        => '备注长度不能超过 2000 字符',
+            'domainIsApproved.in'     => '过审状态无效',
             'domainSslExpiresAt.date' => '证书到期时间格式无效',
-            'domainExpiresAt.date' => '域名到期时间格式无效',
+            'domainExpiresAt.date'    => '域名到期时间格式无效',
         ]);
 
         $domain = Domain::findOrFail($this->editingDomainId);
         $domain->update([
-            'remark' => $this->domainRemark ?: null,
-            'is_approved' => $this->domainIsApproved === '1',
-            'ssl_expires_at' => $this->domainSslExpiresAt ?: null,
+            'remark'            => $this->domainRemark ?: null,
+            'is_approved'       => $this->domainIsApproved === '1',
+            'ssl_expires_at'    => $this->domainSslExpiresAt ?: null,
             'domain_expires_at' => $this->domainExpiresAt ?: null,
         ]);
+
+        // 同步域名人员
+        $domain->members()->sync($this->domainMemberIds);
 
         session()->flash('message', "域名 {$domain->name} 的元数据已更新");
         $this->resetDomainMetaEditor();
@@ -151,6 +183,11 @@ class Index extends Component
             $query->where('server_id', $this->filterServer);
         })->when($this->filterProject, function ($query) {
             $query->where('project_id', $this->filterProject);
+        })->when($this->filterMember, function ($query) {
+            // 筛选域名绑定了指定人员的记录
+            $query->whereHas('domainEntity.members', function ($memberQuery) {
+                $memberQuery->where('dict_items.id', $this->filterMember);
+            });
         });
 
         // 按域名聚合状态,每个域名仅展示一条记录
@@ -165,7 +202,7 @@ class Index extends Component
             ->select('id');
 
         $websites = Website::query()
-            ->with(['server', 'project', 'latestDeployment', 'domainEntity'])
+            ->with(['server', 'project', 'latestDeployment', 'domainEntity', 'domainEntity.members'])
             ->whereIn('id', $domainIds)
             ->latest('id')
             ->paginate($this->perPage);
@@ -233,6 +270,7 @@ class Index extends Component
             $website->setAttribute('domain_project_count', (int)($stats?->project_count ?? 1));
             $website->setAttribute('domain_display_status', $displayStatus);
             $website->setAttribute('domain_latest_deployment', $latestDeployments->get($website->domain_id));
+            $website->setAttribute('domain_members', $domain?->members ?? collect());
 
             return $website;
         });
@@ -240,10 +278,18 @@ class Index extends Component
         $servers  = Server::where('status', 'active')->get();
         $projects = Project::all();
 
+        // 获取所有启用的人员字典项（用于域名人员选择）
+        $personnelItems = DictItem::query()
+            ->whereHas('category', fn($q) => $q->where('code', 'personnel'))
+            ->where('is_active', true)
+            ->orderBy('sort_order')
+            ->get();
+
         return view('livewire.websites.index', [
-            'websites' => $websites,
-            'servers'  => $servers,
-            'projects' => $projects,
+            'websites'       => $websites,
+            'servers'        => $servers,
+            'projects'       => $projects,
+            'personnelItems' => $personnelItems,
         ])->layout('layouts.app');
     }
 
@@ -276,6 +322,8 @@ class Index extends Component
         $this->domainIsApproved = '0';
         $this->domainSslExpiresAt = null;
         $this->domainExpiresAt = null;
+        $this->domainMemberIds = [];
+        $this->domainMembersInherited = false;
     }
 
     public function updatingSearch(): void
@@ -299,6 +347,11 @@ class Index extends Component
     }
 
     public function updatingFilterApproval(): void
+    {
+        $this->resetPage();
+    }
+
+    public function updatingFilterMember(): void
     {
         $this->resetPage();
     }

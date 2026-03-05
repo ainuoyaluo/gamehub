@@ -21,35 +21,41 @@
                     </div>
                 @endif
 
-                <div class="flex items-center gap-6 mb-6 flex-wrap">
-                    <input wire:model.live="search" type="text" placeholder="搜索域名..." class="rounded-md border-gray-300 shadow-sm text-sm w-80">
-                    <select wire:model.live="filterStatus" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
+                <div class="flex items-center gap-3 mb-6">
+                    <input wire:model.live="search" type="text" placeholder="搜索域名..." class="rounded-md border-gray-300 shadow-sm text-sm w-48">
+                    <select wire:model.live="filterStatus" class="rounded-md border-gray-300 shadow-sm text-sm w-28">
                         <option value="">所有状态</option>
                         <option value="running">运行中</option>
                         <option value="stopped">已暂停</option>
                         <option value="deleted">已删除</option>
                     </select>
-                    <select wire:model.live="filterApproval" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
+                    <select wire:model.live="filterApproval" class="rounded-md border-gray-300 shadow-sm text-sm w-28">
                         <option value="">是否过审</option>
                         <option value="1">已过审</option>
                         <option value="0">未过审</option>
                     </select>
-                    <select wire:model.live="filterServer" class="rounded-md border-gray-300 shadow-sm text-sm w-52">
+                    <select wire:model.live="filterServer" class="rounded-md border-gray-300 shadow-sm text-sm w-40">
                         <option value="">所有服务器</option>
                         @foreach($servers as $server)
                             <option value="{{ $server->id }}">{{ $server->ip_address }}({{ $server->name }})</option>
                         @endforeach
                     </select>
-                    <select wire:model.live="filterProject" class="rounded-md border-gray-300 shadow-sm text-sm w-52">
+                    <select wire:model.live="filterProject" class="rounded-md border-gray-300 shadow-sm text-sm w-36">
                         <option value="">所有项目</option>
                         @foreach($projects as $project)
                             <option value="{{ $project->id }}">{{ $project->name }}</option>
                         @endforeach
                     </select>
+                    <select wire:model.live="filterMember" class="rounded-md border-gray-300 shadow-sm text-sm w-28">
+                        <option value="">所有人员</option>
+                        @foreach($personnelItems as $item)
+                            <option value="{{ $item->id }}">{{ $item->label }}</option>
+                        @endforeach
+                    </select>
                 </div>
 
                 <div class="overflow-x-auto">
-                <table class="min-w-[1320px] w-full divide-y divide-gray-200">
+                <table class="min-w-[1480px] w-full divide-y divide-gray-200">
                     <thead class="bg-gray-50">
                     <tr>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">域名</th>
@@ -60,6 +66,7 @@
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">备注</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">域名到期</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">最新部署</th>
+                        <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">所属人员</th>
                         <th class="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase">操作</th>
                     </tr>
                     </thead>
@@ -160,6 +167,23 @@
                                     <span class="text-xs text-gray-400">暂无部署</span>
                                 @endif
                             </td>
+                            {{-- 所属人员列 --}}
+                            <td class="px-6 py-4">
+                                @if($website->domain_members->isNotEmpty())
+                                    <div class="flex flex-wrap gap-1">
+                                        @foreach($website->domain_members->take(3) as $member)
+                                            <span class="px-1.5 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700 whitespace-nowrap">
+                                                {{ $member->label }}
+                                            </span>
+                                        @endforeach
+                                        @if($website->domain_members->count() > 3)
+                                            <span class="text-xs text-gray-400 self-center">+{{ $website->domain_members->count() - 3 }}</span>
+                                        @endif
+                                    </div>
+                                @else
+                                    <span class="text-xs text-gray-400">-</span>
+                                @endif
+                            </td>
                             <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                 <div class="flex items-center gap-3">
                                     <a href="{{ route('websites.deployments', $website->id) }}"
@@ -209,7 +233,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="9" class="px-6 py-8 text-center text-gray-500">
+                            <td colspan="10" class="px-6 py-8 text-center text-gray-500">
                                 <div class="flex flex-col items-center">
                                     <svg class="w-12 h-12 text-gray-400 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -296,6 +320,47 @@
                                 <input id="domainSslExpiresAt" wire:model.defer="domainSslExpiresAt" type="date" class="w-full rounded-md border-gray-300 shadow-sm text-sm">
                                 @error('domainSslExpiresAt') <span class="text-xs text-red-500">{{ $message }}</span> @enderror
                             </div>
+                        </div>
+
+                        {{-- 所属人员选择区块 --}}
+                        <div>
+                            <label class="mb-1.5 block text-xs font-medium text-gray-600">所属人员</label>
+                            @if($domainMembersInherited)
+                                <div class="mb-2 text-xs text-amber-600 bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
+                                    以下人员从最新部署服务器自动继承，可按需修改后保存。
+                                </div>
+                            @endif
+                            @if($personnelItems->isEmpty())
+                                <p class="text-xs text-gray-400">
+                                    暂无人员字典项，请先前往
+                                    <a href="{{ route('dicts.index') }}" class="text-blue-600 hover:underline">字典管理</a>
+                                    添加人员。
+                                </p>
+                            @else
+                                @if(count($domainMemberIds) > 0)
+                                    <div class="flex flex-wrap gap-1 mb-2">
+                                        @foreach($personnelItems->whereIn('id', $domainMemberIds) as $selected)
+                                            <span class="px-2 py-0.5 text-xs rounded-full bg-indigo-100 text-indigo-700">
+                                                {{ $selected->label }}
+                                            </span>
+                                        @endforeach
+                                    </div>
+                                @endif
+                                <div class="max-h-40 overflow-y-auto border border-gray-200 rounded-md divide-y divide-gray-100">
+                                    @foreach($personnelItems as $item)
+                                        <label class="flex items-center px-4 py-2 hover:bg-gray-50 cursor-pointer">
+                                            <input type="checkbox"
+                                                   wire:model="domainMemberIds"
+                                                   value="{{ $item->id }}"
+                                                   class="rounded border-gray-300 text-indigo-600 shadow-sm focus:ring-indigo-500">
+                                            <span class="ml-3 text-sm text-gray-700">{{ $item->label }}</span>
+                                            @if($item->remark)
+                                                <span class="ml-2 text-xs text-gray-400">{{ $item->remark }}</span>
+                                            @endif
+                                        </label>
+                                    @endforeach
+                                </div>
+                            @endif
                         </div>
                     </div>
 

@@ -29,6 +29,12 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('/{website}/deployments', App\Livewire\Websites\DeploymentsIndex::class)->name('deployments');
     });
 
+    // 字典管理路由
+    Route::prefix('dicts')->name('dicts.')->group(function () {
+        Route::get('/', App\Livewire\Dicts\Index::class)->name('index');
+        Route::get('/{dictCategory}', App\Livewire\Dicts\Show::class)->name('show');
+    });
+
     // 部署路由
     Route::prefix('deployments')->name('deployments.')->group(function () {
         Route::get('/{deployment}', App\Livewire\Deployments\Show::class)->name('show');
