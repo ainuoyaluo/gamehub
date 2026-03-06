@@ -193,7 +193,7 @@
                                         {{ $website->domain_display_status !== 'deleted' ? '日志' : '查看历史' }}
                                     </a>
                                     @if($website->domain_display_status !== 'deleted')
-                                        <button wire:click="editDomainMeta({{ $website->id }})"
+                                        <button type="button" wire:click="editDomainMeta({{ $website->id }})"
                                                 class="text-sm font-medium text-amber-700 hover:text-amber-900">
                                             编辑
                                         </button>
@@ -216,12 +216,12 @@
                                                  x-transition:leave-start="opacity-100 scale-100 translate-y-0"
                                                  x-transition:leave-end="opacity-0 scale-95 -translate-y-1"
                                                  class="absolute right-0 z-50 mt-2 w-40 origin-top-right rounded-xl border border-gray-200 bg-white p-1 shadow-xl ring-1 ring-black/5">
-                                                <button wire:click="deploy({{ $website->id }})"
+                                                <button type="button" wire:click="deploy({{ $website->id }})"
                                                         @click="open = false"
                                                         class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-blue-700 hover:bg-blue-50">
                                                     更新
                                                 </button>
-                                                <button wire:click="delete({{ $website->id }})"
+                                                <button type="button" wire:click="delete({{ $website->id }})"
                                                         wire:confirm="确定要删除吗?"
                                                         @click="open = false"
                                                         class="flex w-full items-center rounded-lg px-3 py-2 text-left text-sm font-medium text-red-700 hover:bg-red-50">
@@ -290,7 +290,7 @@
                 <div class="w-full max-w-3xl rounded-2xl bg-white shadow-2xl ring-1 ring-black/5" wire:click.stop>
                     <div class="flex items-center justify-between border-b border-gray-100 px-6 py-4">
                         <h3 class="text-base font-semibold text-gray-900">编辑域名设置：{{ $editingDomainName }}</h3>
-                        <button wire:click="cancelDomainMetaEdit" class="text-sm text-gray-500 hover:text-gray-800">取消编辑</button>
+                        <button type="button" wire:click="cancelDomainMetaEdit" class="text-sm text-gray-500 hover:text-gray-800">取消编辑</button>
                     </div>
 
                     <div class="space-y-5 px-6 py-5">
@@ -362,10 +362,11 @@
                     </div>
 
                     <div class="flex items-center justify-end gap-3 border-t border-gray-100 px-6 py-4">
-                        <button wire:click="cancelDomainMetaEdit" class="rounded-md px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900">
+                        <button type="button" wire:click="cancelDomainMetaEdit" class="rounded-md px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100 hover:text-gray-900">
                             取消
                         </button>
                         <button
+                            type="button"
                             wire:click="saveDomainMeta"
                             wire:loading.attr="disabled"
                             wire:target="saveDomainMeta"

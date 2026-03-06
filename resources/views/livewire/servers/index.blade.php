@@ -90,9 +90,9 @@
                                     @endif
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                    <button wire:click="testConnection({{ $server->id }})" class="text-blue-600 hover:text-blue-900 mr-3">测试连接</button>
+                                    <button type="button" wire:click="testConnection({{ $server->id }})" class="text-blue-600 hover:text-blue-900 mr-3">测试连接</button>
                                     <a href="{{ route('servers.edit', $server) }}" class="text-indigo-600 hover:text-indigo-900 mr-3">编辑</a>
-                                    <button wire:click="delete({{ $server->id }})" wire:confirm="确定要删除这个服务器吗?" class="text-red-600 hover:text-red-900">删除</button>
+                                    <button type="button" wire:click="delete({{ $server->id }})" wire:confirm="确定要删除这个服务器吗?" class="text-red-600 hover:text-red-900">删除</button>
                                 </td>
                             </tr>
                         @endforeach

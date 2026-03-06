@@ -69,7 +69,7 @@ new class extends Component
                         </x-dropdown-link>
 
                         <!-- Authentication -->
-                        <button wire:click="logout" class="w-full text-start">
+                        <button type="button" wire:click="logout" class="w-full text-start">
                             <x-dropdown-link>
                                 退出登录
                             </x-dropdown-link>
@@ -123,7 +123,7 @@ new class extends Component
                 </x-responsive-nav-link>
 
                 <!-- Authentication -->
-                <button wire:click="logout" class="w-full text-start">
+                <button type="button" wire:click="logout" class="w-full text-start">
                     <x-responsive-nav-link>
                         退出登录
                     </x-responsive-nav-link>

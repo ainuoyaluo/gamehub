@@ -63,7 +63,7 @@
                                 </td>
                                 <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                     <a href="{{ route('projects.edit', $project) }}" class="text-indigo-600 hover:text-indigo-900 mr-3">编辑</a>
-                                    <button wire:click="delete({{ $project->id }})" wire:confirm="确定要删除这个项目吗?" class="text-red-600 hover:text-red-900">删除</button>
+                                    <button type="button" wire:click="delete({{ $project->id }})" wire:confirm="确定要删除这个项目吗?" class="text-red-600 hover:text-red-900">删除</button>
                                 </td>
                             </tr>
                         @endforeach
