@@ -4,7 +4,7 @@
             <div class="p-6 text-gray-900">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-2xl font-semibold">字典管理</h2>
-                    <button wire:click="showCreate" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded text-sm">
+                    <button type="button" wire:click="showCreate" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded text-sm">
                         新增分类
                     </button>
                 </div>
@@ -61,8 +61,8 @@
                                 </td>
                                 <td class="px-6 py-3">-</td>
                                 <td class="px-6 py-3 whitespace-nowrap">
-                                    <button wire:click="create" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
-                                    <button wire:click="cancelCreate" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
+                                    <button type="button" wire:click="create" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
+                                    <button type="button" wire:click="cancelCreate" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
                                 </td>
                             </tr>
                         @endif
@@ -70,7 +70,7 @@
                         @forelse($categories as $category)
                             @if($editingId === $category->id)
                                 {{-- 行内编辑状态 --}}
-                                <tr class="bg-yellow-50">
+                                <tr wire:key="dict-category-edit-{{ $category->id }}" class="bg-yellow-50">
                                     <td class="px-6 py-3 text-sm text-gray-500">{{ $category->code }}</td>
                                     <td class="px-6 py-3">
                                         <input wire:model="editingName" type="text"
@@ -87,13 +87,13 @@
                                     </td>
                                     <td class="px-6 py-3 text-sm text-gray-500">{{ $category->items_count }}</td>
                                     <td class="px-6 py-3 whitespace-nowrap">
-                                        <button wire:click="saveEdit" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
-                                        <button wire:click="cancelEdit" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
+                                        <button type="button" wire:click="saveEdit" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
+                                        <button type="button" wire:click="cancelEdit" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
                                     </td>
                                 </tr>
                             @else
                                 {{-- 正常展示行 --}}
-                                <tr class="hover:bg-gray-50">
+                                <tr wire:key="dict-category-view-{{ $category->id }}" class="hover:bg-gray-50">
                                     <td class="px-6 py-4 text-sm font-mono text-gray-600">{{ $category->code }}</td>
                                     <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ $category->name }}</td>
                                     <td class="px-6 py-4 text-sm text-gray-500">{{ $category->remark ?: '-' }}</td>
@@ -106,8 +106,8 @@
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                         <a href="{{ route('dicts.show', $category) }}" class="text-indigo-600 hover:text-indigo-900 mr-3">查看</a>
-                                        <button wire:click="editCategory({{ $category->id }})" class="text-amber-600 hover:text-amber-900 mr-3">编辑</button>
-                                        <button wire:click="deleteCategory({{ $category->id }})"
+                                        <button type="button" wire:click="editCategory({{ $category->id }})" class="text-amber-600 hover:text-amber-900 mr-3">编辑</button>
+                                        <button type="button" wire:click="deleteCategory({{ $category->id }})"
                                                 wire:confirm="确定要删除分类「{{ $category->name }}」吗？"
                                                 class="text-red-600 hover:text-red-900">删除</button>
                                     </td>

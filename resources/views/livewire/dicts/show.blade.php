@@ -10,7 +10,7 @@
                             <span class="text-sm font-normal text-gray-400 font-mono">{{ $dictCategory->code }}</span>
                         </h2>
                     </div>
-                    <button wire:click="showCreate" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded text-sm">
+                    <button type="button" wire:click="showCreate" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded text-sm">
                         新增字典项
                     </button>
                 </div>
@@ -67,8 +67,8 @@
                                 <td class="px-6 py-3 text-sm text-gray-400">-</td>
                                 <td class="px-6 py-3 text-sm text-gray-400">-</td>
                                 <td class="px-6 py-3 whitespace-nowrap">
-                                    <button wire:click="create" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
-                                    <button wire:click="cancelCreate" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
+                                    <button type="button" wire:click="create" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
+                                    <button type="button" wire:click="cancelCreate" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
                                 </td>
                             </tr>
                         @endif
@@ -76,7 +76,7 @@
                         @forelse($items as $item)
                             @if($editingId === $item->id)
                                 {{-- 行内编辑状态 --}}
-                                <tr class="bg-yellow-50">
+                                <tr wire:key="dict-item-edit-{{ $item->id }}" class="bg-yellow-50">
                                     <td class="px-6 py-3">
                                         <input wire:model="editingLabel" type="text"
                                                class="w-full border-gray-300 rounded-md shadow-sm text-sm">
@@ -97,19 +97,19 @@
                                     <td class="px-6 py-3 text-sm text-gray-400">-</td>
                                     <td class="px-6 py-3 text-sm text-gray-400">-</td>
                                     <td class="px-6 py-3 whitespace-nowrap">
-                                        <button wire:click="saveEdit" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
-                                        <button wire:click="cancelEdit" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
+                                        <button type="button" wire:click="saveEdit" class="text-green-600 hover:text-green-800 text-sm font-medium mr-3">保存</button>
+                                        <button type="button" wire:click="cancelEdit" class="text-gray-500 hover:text-gray-700 text-sm">取消</button>
                                     </td>
                                 </tr>
                             @else
                                 {{-- 正常展示行 --}}
-                                <tr class="hover:bg-gray-50 {{ !$item->is_active ? 'opacity-60' : '' }}">
+                                <tr wire:key="dict-item-view-{{ $item->id }}" class="hover:bg-gray-50 {{ !$item->is_active ? 'opacity-60' : '' }}">
                                     <td class="px-6 py-4 text-sm font-medium text-gray-900">{{ $item->label }}</td>
                                     <td class="px-6 py-4 text-sm font-mono text-gray-500">{{ $item->value ?: '-' }}</td>
                                     <td class="px-6 py-4 text-sm text-gray-500">{{ $item->remark ?: '-' }}</td>
                                     <td class="px-6 py-4 text-sm text-gray-500">{{ $item->sort_order }}</td>
                                     <td class="px-6 py-4">
-                                        <button wire:click="toggleActive({{ $item->id }})"
+                                        <button type="button" wire:click="toggleActive({{ $item->id }})"
                                                 class="px-2 inline-flex text-xs leading-5 font-semibold rounded-full
                                                 {{ $item->is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-600' }}">
                                             {{ $item->is_active ? '启用' : '停用' }}
@@ -128,8 +128,8 @@
                                         @endif
                                     </td>
                                     <td class="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                        <button wire:click="editItem({{ $item->id }})" class="text-amber-600 hover:text-amber-900 mr-3">编辑</button>
-                                        <button wire:click="deleteItem({{ $item->id }})"
+                                        <button type="button" wire:click="editItem({{ $item->id }})" class="text-amber-600 hover:text-amber-900 mr-3">编辑</button>
+                                        <button type="button" wire:click="deleteItem({{ $item->id }})"
                                                 wire:confirm="确定要删除「{{ $item->label }}」吗？"
                                                 class="text-red-600 hover:text-red-900">删除</button>
                                     </td>
